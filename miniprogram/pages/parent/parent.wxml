@@ -46,6 +46,17 @@
       <text class="menu-arrow">›</text>
     </navigator>
 
+    <navigator url="/pages/assessment/assessment" class="menu-card">
+      <view class="menu-left">
+        <text class="menu-icon">📋</text>
+        <view>
+          <text class="menu-title">临床评估量表 (前测/过程/后测)</text>
+          <text class="menu-desc">Vineland基线 · ABC量表 · 词汇测验 · PECS阶段监测</text>
+        </view>
+      </view>
+      <text class="menu-arrow">›</text>
+    </navigator>
+
     <navigator url="/pages/settings/settings" class="menu-card">
       <view class="menu-left">
         <text class="menu-icon">⚙️</text>

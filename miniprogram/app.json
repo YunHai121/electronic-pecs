@@ -5,6 +5,7 @@
     "pages/create/create",
     "pages/library/library",
     "pages/stats/stats",
+    "pages/assessment/assessment",
     "pages/settings/settings"
   ],
   "window": {

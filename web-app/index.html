@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#0284C7">
   <title>声动星河 · 电子PECS沟通板 | 面向低龄孤独症儿童的智能AAC系统</title>
+  <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -155,6 +156,7 @@
         <button class="modal-tab-btn active" data-tab="studio">📷 拍照做卡工坊</button>
         <button class="modal-tab-btn" data-tab="library">📁 卡片库管理</button>
         <button class="modal-tab-btn" data-tab="stats">📊 行为数据看板</button>
+        <button class="modal-tab-btn" data-tab="assessment">📋 临床评估量表</button>
         <button class="modal-tab-btn" data-tab="settings">⚙️ 语音与系统设置</button>
       </div>
 
@@ -286,7 +288,124 @@
           </div>
         </div>
 
-        <!-- 标签页 4：语音与系统设置 -->
+        <!-- 标签页 4：临床循证评估量表 (事前基线 + 过程性评估 + 事后对比) -->
+        <div id="tabPane_assessment" class="tab-pane">
+          <div class="disclaimer-card" style="background:#EFF6FF; border-color:#BAE6FD; margin-bottom:14px;">
+            <div class="disclaimer-icon">📚</div>
+            <div class="disclaimer-text" style="color:#0369A1;">
+              <strong>文献循证量表体系：</strong>严格依据 Tamanaha et al. (2023, CoDAS) 与 Fahliza et al. (2024, SLR) 构建，支持<strong>事前认知/适应基线（Vineland + ABC + 词汇前测）</strong>、<strong>过程性监测（PECS Phase I-VI + Vocal Mands）</strong>与<strong>事后复测对比</strong>。
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">
+            <div class="form-group" style="margin:0;">
+              <label>评估阶段选择：</label>
+              <select id="assessStageSelect" class="form-control">
+                <option value="pre">📌 事前基线评估 (Pre-Test)</option>
+                <option value="post">🎯 事后干预复测 (Post-Test)</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;">
+              <label>Vineland 适应行为基线水平：</label>
+              <select id="assessVineland" class="form-control">
+                <option value="deficit">显著缺损级 (文献1基线)</option>
+                <option value="mild">轻中度落后</option>
+                <option value="normal">接近同龄水平</option>
+              </select>
+            </div>
+          </div>
+
+          <input type="hidden" id="assessChildAge" value="4.5">
+
+          <!-- ABC 孤独症行为量表 (5大维度) -->
+          <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:14px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+              <strong style="font-size:14px; color:#0F172A;">1. ABC 孤独症行为量表 (Tamanaha 2023 前后测核心量表)</strong>
+              <span style="font-size:11px; color:#64748B;">分值越低代表行为越改善</span>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+              <div>
+                <label style="font-size:12px;">感觉 (SE): <strong id="abcVal_se" style="color:#0284c7;">14.5</strong> <span style="color:#94a3b8;font-size:11px;">(文献前14.5→后10.0)</span></label>
+                <input type="range" id="abc_se" min="0" max="30" step="0.5" value="14.5" style="width:100%;">
+              </div>
+              <div>
+                <label style="font-size:12px;">交往关系 (RE): <strong id="abcVal_re" style="color:#0284c7;">22.0</strong> <span style="color:#94a3b8;font-size:11px;">(文献前22.0→后18.5)</span></label>
+                <input type="range" id="abc_re" min="0" max="40" step="0.5" value="22.0" style="width:100%;">
+              </div>
+              <div>
+                <label style="font-size:12px;">躯体物体使用 (CO): <strong id="abcVal_co" style="color:#0284c7;">20.0</strong> <span style="color:#94a3b8;font-size:11px;">(文献前20.0→后17.0)</span></label>
+                <input type="range" id="abc_co" min="0" max="35" step="0.5" value="20.0" style="width:100%;">
+              </div>
+              <div>
+                <label style="font-size:12px;">语言沟通 (LGG): <strong id="abcVal_lgg" style="color:#0284c7;">13.5</strong> <span style="color:#94a3b8;font-size:11px;">(文献前13.5→后9.5)</span></label>
+                <input type="range" id="abc_lgg" min="0" max="30" step="0.5" value="13.5" style="width:100%;">
+              </div>
+              <div>
+                <label style="font-size:12px;">个人社交自理 (PS): <strong id="abcVal_ps" style="color:#0284c7;">18.5</strong> <span style="color:#94a3b8;font-size:11px;">(文献前18.5→后10.0)</span></label>
+                <input type="range" id="abc_ps" min="0" max="30" step="0.5" value="18.5" style="width:100%;">
+              </div>
+            </div>
+          </div>
+
+          <!-- 交互式词汇测验 (VOC EXP & VOC AUD) -->
+          <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:14px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div>
+                <strong style="font-size:14px; color:#0F172A;">2. 听觉/表达词汇交互测验 (VOC AUD &amp; EXP)</strong>
+                <div id="assessVocScoreLabel" style="font-size:12px; color:#0284c7; font-weight:bold; margin-top:2px;">尚未进行交互词汇测验</div>
+              </div>
+              <button type="button" id="btnStartVocQuiz" class="btn-action-ghost" style="background:#E0F2FE; color:#0369A1; border-color:#7DD3FC;">🎯 开始 5 题实测</button>
+            </div>
+            <div id="vocQuizBox" style="display:none; margin-top:12px; padding-top:12px; border-top:1px dashed #CBD5E1;">
+              <div id="vocQuizQuestion" style="font-size:14px; margin-bottom:10px;"></div>
+              <div id="vocQuizOptions" style="display:grid; grid-template-columns:repeat(2, 1fr); gap:8px;"></div>
+            </div>
+          </div>
+
+          <button type="button" id="btnSaveAssessment" class="btn-speak" style="width:100%; justify-content:center; font-size:15px; margin-bottom:16px;">💾 保存当前阶段评估 (Pre / Post)</button>
+
+          <!-- 前后测对比看板 -->
+          <div class="form-group">
+            <label>事前 (Pre-Test) vs 事后 (Post-Test) 疗效对比：</label>
+            <div id="assessComparisonChart"></div>
+            <div id="assessSummaryText" style="font-size:12px; color:#334155; margin-top:6px;"></div>
+          </div>
+
+          <!-- 过程性评估记录 (PECS Phase + Vocal Mands) -->
+          <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:14px;">
+            <strong style="font-size:14px; color:#0F172A; display:block; margin-bottom:10px;">3. 过程性阶段监测 (PECS Phase I-VI + Vocal Mands 文献2指标)</strong>
+            <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr auto; gap:8px; align-items:end; margin-bottom:10px;">
+              <div>
+                <label style="font-size:11px;">当前达成阶段</label>
+                <select id="processPhaseSelect" class="form-control" style="padding:6px 8px; font-size:13px;">
+                  <option value="I">Phase I (物理交换)</option>
+                  <option value="II">Phase II (距离坚持)</option>
+                  <option value="III">Phase III (图片辨别)</option>
+                  <option value="IV" selected>Phase IV (句子条)</option>
+                  <option value="V">Phase V (应答提问)</option>
+                  <option value="VI">Phase VI (自发评论)</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:11px;">言语请求(次)</label>
+                <input type="number" id="processVocalMands" class="form-control" style="padding:6px 8px; font-size:13px;" value="6">
+              </div>
+              <div>
+                <label style="font-size:11px;">挑战行为(次)</label>
+                <input type="number" id="processAggressive" class="form-control" style="padding:6px 8px; font-size:13px;" value="1">
+              </div>
+              <button type="button" id="btnSaveProcessCheck" class="btn-action-ghost" style="padding:7px 12px; background:#DCFCE7; color:#15803D; border-color:#86EFAC;">➕ 记录</button>
+            </div>
+            <div class="logs-table-wrap" style="max-height:140px;">
+              <table class="logs-table">
+                <thead><tr><th>时间</th><th>PECS阶段</th><th>言语请求</th><th>挑战行为</th></tr></thead>
+                <tbody id="processLogsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- 标签页 5：语音与系统设置 -->
         <div id="tabPane_settings" class="tab-pane">
           <div class="disclaimer-card">
             <div class="disclaimer-icon">⚠️</div>
@@ -330,8 +449,9 @@
     </div>
   </div>
 
-  <!-- 引入核心词库与主脚本 -->
+  <!-- 引入核心词库、临床评估模块与主脚本 -->
   <script src="js/cards-data.js"></script>
+  <script src="js/assessment.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

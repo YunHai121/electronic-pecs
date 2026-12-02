@@ -195,34 +195,77 @@ add_card(s3, Inches(8.8), Inches(1.6), Inches(3.7), Inches(5.2),
           '• 亟需符合中国家庭场景的高可用、低认知负荷数字化工具。'],
          border_color=RGBColor(187, 247, 208))
 
-# ==================== SLIDE 4: 01 前期调研 · 两篇文献临床实证 ====================
+# ==================== SLIDE 4: 01 前期调研 · 两篇文献临床实证与量表体系 ====================
 s4 = prs.slides.add_slide(blank_layout)
 set_slide_background(s4, C_BG_PAGE)
-add_header(s4, '两份权威实证文献深度分析与循证依据', '01 前期调研 / 临床文献')
+add_header(s4, '两份权威实证文献理论支撑与标准化评估工具链', '01 前期调研 / 文献理论支撑')
 
 add_card(s4, Inches(0.8), Inches(1.6), Inches(5.7), Inches(5.2),
          '文献一：Tamanaha et al. (CoDAS 2023)',
-         ['【研究背景】对ASD儿童进行24次PECS临床实施方案，家属依从度高达96%。',
-          '【六阶段达成率结果】',
-          '  • 阶段 I (物理交换) : 100% 达成',
-          '  • 阶段 II (距离与坚持) : 100% 达成',
-          '  • 阶段 III (图片辨别) : 100% 达成',
-          '  • 阶段 IV (句子结构构建) : 82% 达成 (关键门槛)',
-          '  • 阶段 V (回答“你想要什么”) : 64% 达成',
-          '  • 阶段 VI (自发评价/评论) : 仅 19% 达成',
-          '【系统启示】句子条是语言结构化的核心；后两阶段衰减严重，需借助动态情境感知与即时语音反馈辅助跨越。'],
-         header_color=C_PRIMARY)
+         ['【研究设计】纵向临床研究，24次个体化PECS疗程，家属依从率96%。',
+          '【标准化评估量表工具链 (绝非主观臆造)】',
+          '  • 事前基线：WISC-III 智力评估 + Vineland 适应行为量表（确认沟通缺损）。',
+          '  • 过程监测：PECS Phase I–VI 阶段进度监测表与家长执行技能记录。',
+          '  • 前后对比：ABC 孤独症行为量表 (5维度) + 表达/听觉词汇测验 (VOC EXP/AUD)。',
+          '【六阶段达成率】Phase I–III 100% | Phase IV(句子条) 82% | Phase V 64% | Phase VI 19%。',
+          '【核心启示】保留句子条核心，利用情境感知与语音输出辅助跨越V/VI阶段。'],
+         header_color=C_PRIMARY, body_size=11)
 
 add_card(s4, Inches(6.8), Inches(1.6), Inches(5.7), Inches(5.2),
          '文献二：Fahliza et al. (Global Journal 2024)',
-         ['【研究背景】系统综述12项严格同行评议研究，涵盖158名ASD受试儿童。',
-          '【核心证据提炼】',
-          '  • 显著增加言语请求(Vocal Mands)与词汇储备。',
-          '  • 沟通渠道建立后，攻击性行为与情绪崩溃显著下降。',
-          '  • 电子化平板AAC提供即时语音输出(SGD)，能双重刺激口语模仿。',
-          '  • 明确强调：视觉材料必须能够根据儿童个体能力快速定制。',
-          '【系统启示】电子系统必须具备极简拍照快速制卡、家庭可控的柔和语音，杜绝复杂层级造成的感官超载。'],
-         header_color=C_ACCENT)
+         ['【研究设计】系统性文献综述(SLR)，纳入12项研究（158名3–12岁无口语ASD儿童），经CASP 10项清单严格质量评价。',
+          '【文献纳入量表与过程指标】',
+          '  • 认知与发育评估：WPPSI、SON-R 2½-7、Vineland 适应行为量表。',
+          '  • 过程行为观察：Antecedent-Behavior-Consequence (ABC) 行为记录。',
+          '  • 核心疗效指标：言语请求 (Vocal Mands) 频次上升、攻击性行为降至近乎为零。',
+          '【核心启示】高科技电子AAC具备即时语音(SGD)优势，必须支持“用前基线评估+用中过程追踪+用后效果复测”。'],
+         header_color=C_ACCENT, body_size=11)
+
+# ==================== SLIDE 4B: 01 前期调研 · 文献实证前后测对比数据 (Tamanaha 2023 Tabela 2) ====================
+s4b = prs.slides.add_slide(blank_layout)
+set_slide_background(s4b, C_BG_PAGE)
+add_header(s4b, '文献1实证前后测对比数据：ABC行为量表与词汇测验 (Tamanaha 2023)', '01 前期调研 / 文献实证数据')
+
+abc_headers = ['评估量表与维度 (Tamanaha et al., 2023 Tabela 2)', '干预前中位数 (Pré)', '干预后中位数 (Pós)', 'Wilcoxon 检验 (p值)', '临床实证结论']
+abc_rows = [
+    ('ABC - 感觉维度 (SE, Sensorial)', '14.5', '10.0', 'p = 0.003*', '感觉异常反应显著下降 (Pré > Pós)'),
+    ('ABC - 交往关系维度 (RE, Relacional)', '22.0', '18.5', 'p < 0.001*', '社交互动与共同注意显著改善'),
+    ('ABC - 躯体与物体使用 (CO)', '20.0', '17.0', 'p = 0.051', '刻板行为呈下降改善趋势'),
+    ('ABC - 语言沟通维度 (LGG)', '13.5', '9.5', 'p = 0.155', '非适应性语言障碍减轻'),
+    ('ABC - 个人与社交自理 (PS)', '18.5', '10.0', 'p < 0.001*', '自理与情绪配合度极显著提升'),
+    ('ABC - 孤独症行为总分 (Total)', '86.5', '61.0', 'p < 0.001*', '整体非适应性行为大幅下降'),
+    ('表达性词汇测验 (VOC EXP) / 听觉词汇 (VOC AUD)', '基线对比', '显著提升', 'p = 0.018* / p = 0.005*', '表达与听觉理解词汇同步显著增长')
+]
+
+tb_abc = s4b.shapes.add_table(len(abc_rows) + 1, 5, Inches(0.8), Inches(1.6), Inches(11.7), Inches(5.2))
+tbl_a = tb_abc.table
+tbl_a.columns[0].width = Inches(3.8)
+tbl_a.columns[1].width = Inches(1.8)
+tbl_a.columns[2].width = Inches(1.8)
+tbl_a.columns[3].width = Inches(1.8)
+tbl_a.columns[4].width = Inches(2.5)
+
+for c_idx, h in enumerate(abc_headers):
+    cell = tbl_a.cell(0, c_idx)
+    cell.fill.solid()
+    cell.fill.fore_color.rgb = C_PRIMARY
+    p = cell.text_frame.paragraphs[0]
+    p.text = h
+    p.font.size = Pt(12)
+    p.font.bold = True
+    p.font.color.rgb = RGBColor(255, 255, 255)
+
+for r_idx, row in enumerate(abc_rows):
+    for c_idx, val in enumerate(row):
+        cell = tbl_a.cell(r_idx + 1, c_idx)
+        cell.fill.solid()
+        cell.fill.fore_color.rgb = RGBColor(240, 249, 255) if r_idx == 5 else (C_BG_CARD if r_idx % 2 == 0 else C_BG_PAGE)
+        p = cell.text_frame.paragraphs[0]
+        p.text = val
+        p.font.size = Pt(11)
+        p.font.color.rgb = C_PRIMARY if (r_idx == 5 and c_idx in [1,2,3]) else C_DARK
+        if r_idx >= 5 or c_idx == 3:
+            p.font.bold = True
 
 # ==================== SLIDE 5: 01 前期调研 · 传统物理卡册痛点 ====================
 s5 = prs.slides.add_slide(blank_layout)
@@ -670,11 +713,43 @@ add_card(s19, Inches(0.8), Inches(1.6), Inches(5.7), Inches(5.2),
          header_color=C_AMBER)
 
 add_card(s19, Inches(6.8), Inches(1.6), Inches(5.7), Inches(5.2),
-         '数据本地优先 (Local-First) 与隐私保护',
-         ['• 零公网风险：所有家庭真实照片、患儿信息与沟通日志严格驻留于设备本地沙箱。',
-          '• 彻底合规：杜绝任何侵犯特需儿童隐私与肖像权的法律风险。',
-          '• 离线数据包备份与恢复：提供标准纯文本 JSON 离线卡包打包导出机制，微信面对面发文件即可无损换机迁移。'],
+         '数据本地优先 (Local-First) 与独立安装包交付',
+         ['• 零公网风险：所有家庭真实照片、评估量表与沟通日志驻留本机沙箱。',
+          '• 独立安装包部署 (无需依赖微信环境)：',
+          '  - PWA 离线桌面/手机安装版 (manifest.json + Service Worker 离线缓存)；',
+          '  - Windows 一键独立桌面端启动器 (无浏览器边框独立窗口运行)；',
+          '  - 兼容 Android APK 打包与微信小程序双生态交付。',
+          '• 离线数据包迁移：标准 JSON 离线卡包一键导出，无损换机同步。'],
          header_color=C_PRIMARY)
+
+# ==================== SLIDE 19B: 05 产品实现 · 事前-过程-事后临床评估闭环 ====================
+s19b = prs.slides.add_slide(blank_layout)
+set_slide_background(s19b, C_BG_PAGE)
+add_header(s19b, '系统内置「事前-过程-事后」文献循证评估闭环模块', '05 产品实现 / 临床过程性评估')
+
+add_card(s19b, Inches(0.8), Inches(1.6), Inches(3.7), Inches(5.2),
+         '1. 事前基线评估 (Pre-Test)',
+         ['【理论依据】Tamanaha 2023 & Fahliza 2024',
+          '• Vineland 适应行为基线：评估沟通与社交适应初始水平。',
+          '• ABC 孤独症行为量表前测：涵盖 SE(感觉)、RE(交往)、CO(躯体物体)、LGG(语言)、PS(自理) 五大维度。',
+          '• 交互式词汇前测 (VOC AUD/EXP)：系统随机语音播报5个基础词汇，孩子现场选图辨别，自动记录初始正确率。'],
+         header_color=C_PRIMARY, body_size=11)
+
+add_card(s19b, Inches(4.8), Inches(1.6), Inches(3.7), Inches(5.2),
+         '2. 过程性监测 (Process)',
+         ['【理论依据】PECS监测协议 & 文献2 Table 3',
+          '• PECS Phase I–VI 达成度监测：追踪从物理交换到Phase IV句子条的动态跃迁。',
+          '• 自主表达 vs 辅助引导：在“递给大人看”社交交换环节，实时区分独立完成与提示完成。',
+          '• Vocal Mands 与挑战性行为：每次训练记录言语请求尝试次数与攻击性行为频次变化。'],
+         header_color=C_AMBER, body_size=11)
+
+add_card(s19b, Inches(8.8), Inches(1.6), Inches(3.7), Inches(5.2),
+         '3. 事后复测与对比 (Post-Test)',
+         ['【理论依据】Tamanaha 2023 Tabela 2',
+          '• 干预周期结束后，再次执行 ABC 量表后测与 5 题交互式词汇复测。',
+          '• 自动生成“事前 vs 事后”对比柱状图，直观呈现 ABC 总分下降幅度与词汇正确率提升。',
+          '• 内置文献1实证对照基准线（ABC 86.5→61.0, p<0.001），让科研与教学评估有据可依。'],
+         header_color=C_GREEN, body_size=11)
 
 # ==================== SLIDE 20: 06 小组分工 · 团队与甘特图 ====================
 s20 = prs.slides.add_slide(blank_layout)

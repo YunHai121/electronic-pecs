@@ -42,6 +42,13 @@ class PECSApplication {
     this.refreshRecommendations();
     this.bindEvents();
     this.refreshStats();
+    if (typeof AssessmentManager !== 'undefined') {
+      this.assessmentManager = new AssessmentManager(this);
+      this.assessmentManager.initUI();
+    }
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
   }
 
   loadState() {

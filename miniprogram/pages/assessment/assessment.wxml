@@ -1,0 +1,103 @@
+<!-- pages/assessment/assessment.wxml -->
+<view class="container">
+  <view class="lit-banner">
+    <text class="lit-title">📚 文献循证评估体系</text>
+    <text class="lit-desc">依据 Tamanaha et al. (2023, CoDAS) 与 Fahliza et al. (2024, SLR)，支持事前基线、过程性监测与事后复测对比。</text>
+  </view>
+
+  <!-- 阶段与基线选择 -->
+  <view class="card-box">
+    <view class="row-item">
+      <text class="lbl">评估阶段：</text>
+      <picker mode="selector" range="{{stageNames}}" value="{{stageIdx}}" bindchange="onStageChange">
+        <view class="picker-val">{{stageNames[stageIdx]}} ▾</view>
+      </picker>
+    </view>
+    <view class="row-item" style="margin-top:16rpx;">
+      <text class="lbl">Vineland 适应行为基线：</text>
+      <picker mode="selector" range="{{vinelandNames}}" value="{{vinelandIdx}}" bindchange="onVinelandChange">
+        <view class="picker-val">{{vinelandNames[vinelandIdx]}} ▾</view>
+      </picker>
+    </view>
+  </view>
+
+  <!-- ABC 孤独症行为量表 (5维度) -->
+  <view class="card-box">
+    <text class="box-title">1. ABC 孤独症行为量表 (分值越低越改善)</text>
+    <block wx:for="{{abcDims}}" wx:key="key">
+      <view class="dim-item">
+        <view class="dim-head">
+          <text class="dim-name">{{item.name}}</text>
+          <text class="dim-val">{{abc[item.key]}} 分 <text class="dim-ref">(文献:{{item.ref}})</text></text>
+        </view>
+        <slider min="0" max="{{item.max}}" step="1" value="{{abc[item.key]}}" activeColor="#0284C7" bindchange="onAbcSlider" data-key="{{item.key}}" />
+      </view>
+    </block>
+  </view>
+
+  <!-- 交互式词汇测验 (VOC AUD & EXP) -->
+  <view class="card-box">
+    <view class="row-item">
+      <view>
+        <text class="box-title" style="margin-bottom:4rpx;">2. 听觉/表达词汇测验 (VOC)</text>
+        <text class="voc-res">{{vocScore !== null ? '当前正确率：' + vocScore + '%' : '尚未进行实测'}}</text>
+      </view>
+      <button class="btn-quiz" bindtap="startQuiz">🎯 5题实测</button>
+    </view>
+
+    <view wx:if="{{quizActive}}" class="quiz-panel">
+      <text class="quiz-q">第 {{quizIdx + 1}}/5 题：请找出【{{quizTarget.text}}】</text>
+      <view class="quiz-opts">
+        <block wx:for="{{quizOptions}}" wx:key="id">
+          <view class="quiz-opt-btn" bindtap="answerQuiz" data-id="{{item.id}}">
+            <text class="opt-icon">{{item.icon}}</text>
+            <text class="opt-text">{{item.text}}</text>
+          </view>
+        </block>
+      </view>
+    </view>
+  </view>
+
+  <button class="btn-primary save-btn" bindtap="saveAssessment">💾 保存当前阶段评估 (ABC总分: {{abcTotal}})</button>
+
+  <!-- 事前 vs 事后对比 -->
+  <view wx:if="{{preTest || postTest}}" class="card-box" style="margin-top:24rpx;">
+    <text class="box-title">📊 事前 (Pre) vs 事后 (Post) 疗效对比</text>
+    <view class="comp-grid">
+      <view class="comp-col">
+        <text class="comp-lbl">事前 ABC 总分</text>
+        <text class="comp-val">{{preTest ? preTest.abcTotal : '--'}}</text>
+        <text class="comp-sub">词汇: {{preTest ? preTest.vocScore + '%' : '--'}}</text>
+      </view>
+      <view class="comp-arrow">➔</view>
+      <view class="comp-col">
+        <text class="comp-lbl">事后 ABC 总分</text>
+        <text class="comp-val post">{{postTest ? postTest.abcTotal : '--'}}</text>
+        <text class="comp-sub">词汇: {{postTest ? postTest.vocScore + '%' : '--'}}</text>
+      </view>
+    </view>
+    <text class="lit-ref-note">文献1对照基准：ABC总分 86.5 ➔ 61.0 (p&lt;0.001)，词汇测验显著提升 (p=0.005)</text>
+  </view>
+
+  <!-- 过程性监测 -->
+  <view class="card-box" style="margin-top:24rpx;">
+    <text class="box-title">3. 过程性阶段监测 (PECS阶段 &amp; 言语请求)</text>
+    <view class="row-item">
+      <text class="lbl">当前阶段：</text>
+      <picker mode="selector" range="{{phaseNames}}" value="{{phaseIdx}}" bindchange="onPhaseChange">
+        <view class="picker-val">{{phaseNames[phaseIdx]}} ▾</view>
+      </picker>
+    </view>
+    <view class="proc-inputs">
+      <view class="proc-field">
+        <text class="lbl">言语请求(次)</text>
+        <input type="number" class="sm-input" value="{{vocalMands}}" bindinput="onVocalInput" />
+      </view>
+      <view class="proc-field">
+        <text class="lbl">挑战行为(次)</text>
+        <input type="number" class="sm-input" value="{{aggressiveCount}}" bindinput="onAggInput" />
+      </view>
+    </view>
+    <button class="btn-proc" bindtap="saveProcess">➕ 记录本次过程性评估</button>
+  </view>
+</view>
