@@ -1,7 +1,5 @@
 /**
- * 声动星河 · 电子PECS系统 前端核心控制器 (临床升级版)
- * 支持：Fitzgerald Key 色彩编码、多句式起始卡、递卡社交交换展示、
- *       家长真人录音、卡片显隐渐进训练、情境推荐算法与行为CSV导出
+ * 声动星河 · 电子PECS系统 前端核心控制器 (极简主菜单 + 学生学习数据档案版)
  */
 
 class PECSApplication {
@@ -12,6 +10,10 @@ class PECSApplication {
     this.currentCategory = 'all';
     this.currentContext = 'auto';
     this.logs = [];
+    this.students = [{ id: 'stu_default', name: '晨晨', age: 5 }];
+    this.activeStudentId = 'stu_default';
+    this.currentView = 'menu';
+
     this.settings = {
       rate: 0.85,
       pitch: 1.0,
@@ -34,6 +36,7 @@ class PECSApplication {
     this.loadState();
     this.initVoices();
     this.applyGridDensity();
+    this.renderStudentSelector();
     this.renderContextPills();
     this.renderStarterSwitcher();
     this.renderCategoryNav();
@@ -46,6 +49,7 @@ class PECSApplication {
       this.assessmentManager = new AssessmentManager(this);
       this.assessmentManager.initUI();
     }
+    this.switchView('menu');
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
@@ -62,8 +66,19 @@ class PECSApplication {
       }
 
       const storedLogs = localStorage.getItem('pecs_behavior_logs');
-      if (storedLogs) {
-        this.logs = JSON.parse(storedLogs);
+      if (storedLogs) this.logs = JSON.parse(storedLogs);
+
+      const storedStudents = localStorage.getItem('pecs_students_v1');
+      if (storedStudents) {
+        const parsed = JSON.parse(storedStudents);
+        if (Array.isArray(parsed) && parsed.length > 0) this.students = parsed;
+      }
+
+      const activeId = localStorage.getItem('pecs_active_student_id');
+      if (activeId && this.students.some(s => s.id === activeId)) {
+        this.activeStudentId = activeId;
+      } else {
+        this.activeStudentId = this.students[0].id;
       }
 
       const storedSettings = localStorage.getItem('pecs_settings');
@@ -78,9 +93,13 @@ class PECSApplication {
     this.resetSentenceToStarter();
   }
 
-  resetSentenceToStarter() {
-    const starterCard = this.cards.find(c => c.id === this.activeStarterId) || STARTER_CARDS[0];
-    this.sentence = [{ ...starterCard, instanceId: 'init_' + Date.now() }];
+  getActiveStudent() {
+    return this.students.find(s => s.id === this.activeStudentId) || this.students[0];
+  }
+
+  saveStudents() {
+    localStorage.setItem('pecs_students_v1', JSON.stringify(this.students));
+    localStorage.setItem('pecs_active_student_id', this.activeStudentId);
   }
 
   saveCards() {
@@ -93,6 +112,76 @@ class PECSApplication {
 
   saveSettings() {
     localStorage.setItem('pecs_settings', JSON.stringify(this.settings));
+  }
+
+  // 主菜单与子视图切换
+  switchView(viewName) {
+    this.currentView = viewName;
+    const views = {
+      menu: document.getElementById('mainMenuView'),
+      board: document.getElementById('boardView'),
+      records: document.getElementById('recordsView'),
+      studio: document.getElementById('studioView'),
+      settings: document.getElementById('settingsView')
+    };
+
+    Object.entries(views).forEach(([key, el]) => {
+      if (el) el.style.display = (key === viewName) ? 'block' : 'none';
+    });
+
+    const backBtn = document.getElementById('btnBackToMenu');
+    if (backBtn) {
+      backBtn.style.display = (viewName === 'menu') ? 'none' : 'inline-flex';
+    }
+
+    if (viewName === 'records') {
+      this.refreshStats();
+      if (this.assessmentManager) {
+        this.assessmentManager.renderFormValues();
+        this.assessmentManager.renderComparisonChart();
+        this.assessmentManager.renderProcessHistory();
+      }
+    } else if (viewName === 'studio') {
+      this.refreshCardLibraryManager();
+    } else if (viewName === 'menu') {
+      this.renderStudentSelector();
+    }
+  }
+
+  renderStudentSelector() {
+    const sel = document.getElementById('studentSelect');
+    const badge = document.getElementById('headerStudentBadge');
+    const totalEl = document.getElementById('menuStudentTotalLogs');
+    const activeStu = this.getActiveStudent();
+
+    if (sel) {
+      sel.innerHTML = '';
+      this.students.forEach(s => {
+        const opt = document.createElement('option');
+        opt.value = s.id;
+        opt.textContent = `${s.name} (${s.age}岁)`;
+        if (s.id === this.activeStudentId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    if (badge && activeStu) {
+      badge.textContent = `当前学生：${activeStu.name} (${activeStu.age}岁)`;
+    }
+
+    if (totalEl && activeStu) {
+      const stuLogs = this.getStudentLogs();
+      totalEl.textContent = `${stuLogs.length} 次`;
+    }
+  }
+
+  getStudentLogs() {
+    return this.logs.filter(l => !l.studentId || l.studentId === this.activeStudentId);
+  }
+
+  resetSentenceToStarter() {
+    const starterCard = this.cards.find(c => c.id === this.activeStarterId) || STARTER_CARDS[0];
+    this.sentence = [{ ...starterCard, instanceId: 'init_' + Date.now() }];
   }
 
   initVoices() {
@@ -132,26 +221,21 @@ class PECSApplication {
     const grid = document.getElementById('cardsGrid');
     const sel = document.getElementById('settingGridDensity');
     if (grid) {
-      if (this.settings.gridDensity === 'beginner') {
-        grid.classList.add('grid-beginner');
-      } else {
-        grid.classList.remove('grid-beginner');
-      }
+      if (this.settings.gridDensity === 'beginner') grid.classList.add('grid-beginner');
+      else grid.classList.remove('grid-beginner');
     }
     if (sel) sel.value = this.settings.gridDensity;
   }
 
-  // 渲染情境快捷胶囊栏
   renderContextPills() {
     const bar = document.getElementById('contextPillsBar');
     if (!bar) return;
-    bar.innerHTML = `<span class="context-label">📍 当前情境:</span>`;
+    bar.innerHTML = `<span class="context-label">📍 情境:</span>`;
 
     CONTEXT_DEFINITIONS.forEach(ctx => {
       const btn = document.createElement('button');
       btn.className = `context-pill ${this.currentContext === ctx.id ? 'active' : ''}`;
       btn.innerHTML = `<span>${ctx.icon}</span><span>${ctx.name}</span>`;
-      btn.title = ctx.desc;
       btn.addEventListener('click', () => {
         this.currentContext = ctx.id;
         this.renderContextPills();
@@ -161,7 +245,6 @@ class PECSApplication {
     });
   }
 
-  // 渲染句式起始卡快速切换 (支持请求/拒绝/情绪/评论)
   renderStarterSwitcher() {
     const container = document.getElementById('starterSwitcher');
     if (!container) return;
@@ -173,11 +256,8 @@ class PECSApplication {
       chip.textContent = st.text;
       chip.addEventListener('click', () => {
         this.activeStarterId = st.id;
-        if (this.sentence.length > 0) {
-          this.sentence[0] = { ...st, instanceId: 'init_' + Date.now() };
-        } else {
-          this.sentence = [{ ...st, instanceId: 'init_' + Date.now() }];
-        }
+        if (this.sentence.length > 0) this.sentence[0] = { ...st, instanceId: 'init_' + Date.now() };
+        else this.sentence = [{ ...st, instanceId: 'init_' + Date.now() }];
         this.renderStarterSwitcher();
         this.updateSentenceStrip();
         this.speakSingleCard(st);
@@ -204,7 +284,6 @@ class PECSApplication {
     });
   }
 
-  // 智能情境感知推荐算法
   getRecommendedCards() {
     let activeTags = [];
     const hour = new Date().getHours();
@@ -222,7 +301,7 @@ class PECSApplication {
     }
 
     const usageCounts = {};
-    this.logs.forEach(log => {
+    this.getStudentLogs().forEach(log => {
       if (log.cardIds) {
         log.cardIds.forEach(id => {
           usageCounts[id] = (usageCounts[id] || 0) + 1;
@@ -231,18 +310,13 @@ class PECSApplication {
     });
 
     const starterIds = STARTER_CARDS.map(s => s.id);
-
     const scoredCards = this.cards
       .filter(c => !starterIds.includes(c.id) && !c.hidden)
       .map(card => {
         let score = 0;
-        if (card.tags && activeTags.some(t => card.tags.includes(t))) {
-          score += 50;
-        }
+        if (card.tags && activeTags.some(t => card.tags.includes(t))) score += 50;
         score += Math.min((usageCounts[card.id] || 0) * 8, 30);
-        if (card.tags && card.tags.includes('always')) {
-          score += 15;
-        }
+        if (card.tags && card.tags.includes('always')) score += 15;
         return { card, score };
       });
 
@@ -256,17 +330,11 @@ class PECSApplication {
     if (!container) return;
 
     const ctxDef = CONTEXT_DEFINITIONS.find(c => c.id === this.currentContext);
-    if (label && ctxDef) {
-      label.textContent = `${ctxDef.icon} ${ctxDef.name}`;
-    }
+    if (label && ctxDef) label.textContent = `${ctxDef.icon} ${ctxDef.name}`;
 
     const recs = this.getRecommendedCards();
     container.innerHTML = '';
-
-    recs.forEach(card => {
-      const el = this.createCardElement(card, false);
-      container.appendChild(el);
-    });
+    recs.forEach(card => container.appendChild(this.createCardElement(card, false)));
   }
 
   refreshCardsView() {
@@ -280,10 +348,7 @@ class PECSApplication {
       filtered = filtered.filter(c => c.category === this.currentCategory);
     }
 
-    filtered.forEach(card => {
-      const el = this.createCardElement(card, false);
-      grid.appendChild(el);
-    });
+    filtered.forEach(card => grid.appendChild(this.createCardElement(card, false)));
   }
 
   createCardElement(card, isInSentence = false, index = -1) {
@@ -297,7 +362,6 @@ class PECSApplication {
       const audioBadge = document.createElement('span');
       audioBadge.className = 'card-audio-badge';
       audioBadge.textContent = '🎙️';
-      audioBadge.title = '已录制家长原声';
       div.appendChild(audioBadge);
     }
 
@@ -327,7 +391,6 @@ class PECSApplication {
       const delBtn = document.createElement('button');
       delBtn.className = 'btn-remove-card';
       delBtn.innerHTML = '✕';
-      delBtn.title = '移除此卡';
       delBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         this.removeFromSentence(index);
@@ -340,9 +403,7 @@ class PECSApplication {
       e.dataTransfer.setData('text/plain', JSON.stringify(card));
       div.classList.add('dragging');
     });
-    div.addEventListener('dragend', () => {
-      div.classList.remove('dragging');
-    });
+    div.addEventListener('dragend', () => div.classList.remove('dragging'));
 
     div.addEventListener('click', () => {
       if (!isInSentence) {
@@ -372,21 +433,19 @@ class PECSApplication {
     board.innerHTML = '';
 
     this.sentence.forEach((card, index) => {
-      const el = this.createCardElement(card, true, index);
-      board.appendChild(el);
+      board.appendChild(this.createCardElement(card, true, index));
     });
 
     if (this.sentence.length <= 1) {
       const hint = document.createElement('span');
       hint.className = 'strip-placeholder-hint';
-      hint.textContent = '👉 点击或拖拽下方卡片到这里组句...';
+      hint.textContent = '👉 点击或拖拽下方卡片组句...';
       board.appendChild(hint);
     }
 
     board.scrollLeft = board.scrollWidth;
   }
 
-  // 单卡发声 (优先使用家长录制原声，否则使用TTS)
   speakSingleCard(card) {
     if (card.customAudio) {
       const audio = new Audio(card.customAudio);
@@ -410,7 +469,6 @@ class PECSApplication {
     this.speechSynthesis.speak(utterance);
   }
 
-  // 朗读整句并逐卡高亮
   speakSentence(logEvent = true) {
     if (!this.speechSynthesis || this.sentence.length === 0) return;
 
@@ -432,7 +490,6 @@ class PECSApplication {
 
     const board = document.getElementById('sentenceStripBoard');
     const cardsDom = board ? board.querySelectorAll('.pecs-card') : [];
-
     let currentCardIndex = 0;
     const stepMs = Math.max(350, (sentenceText.length * 360 * (1 / this.settings.rate)) / this.sentence.length);
 
@@ -442,9 +499,7 @@ class PECSApplication {
         else c.classList.remove('highlight-playing');
       });
       currentCardIndex++;
-      if (currentCardIndex >= this.sentence.length) {
-        clearInterval(animTimer);
-      }
+      if (currentCardIndex >= this.sentence.length) clearInterval(animTimer);
     }, stepMs);
 
     utterance.onend = () => {
@@ -463,7 +518,6 @@ class PECSApplication {
     this.speechSynthesis.speak(utterance);
   }
 
-  // 打开“递给大人看”社交交换全屏模式
   openExchangeShowcase() {
     if (this.sentence.length === 0) return;
     const modal = document.getElementById('exchangeShowcaseModal');
@@ -472,16 +526,11 @@ class PECSApplication {
     if (!modal || !showcase) return;
 
     showcase.innerHTML = '';
-    this.sentence.forEach(card => {
-      const cardEl = this.createCardElement(card, false);
-      showcase.appendChild(cardEl);
-    });
-
-    const fullText = this.sentence.map(c => c.text).join(' ');
-    if (textEl) textEl.textContent = fullText;
+    this.sentence.forEach(card => showcase.appendChild(this.createCardElement(card, false)));
+    if (textEl) textEl.textContent = this.sentence.map(c => c.text).join(' ');
 
     modal.classList.add('active');
-    this.speakSentence(false); // 展示时同时播报语音，但不重复计入日志，等大人确认后记入
+    this.speakSentence(false);
   }
 
   confirmExchange(isIndependent) {
@@ -492,9 +541,13 @@ class PECSApplication {
     this.updateSentenceStrip();
   }
 
+  // 按当前学生记录学习数据
   logCommunicationEvent(independent = true) {
+    const stu = this.getActiveStudent();
     const event = {
       id: 'log_' + Date.now(),
+      studentId: stu.id,
+      studentName: stu.name,
       timestamp: Date.now(),
       timeStr: new Date().toLocaleTimeString(),
       dateStr: new Date().toLocaleDateString(),
@@ -506,9 +559,10 @@ class PECSApplication {
     };
 
     this.logs.unshift(event);
-    if (this.logs.length > 500) this.logs.pop();
+    if (this.logs.length > 800) this.logs.pop();
     this.saveLogs();
     this.refreshStats();
+    this.renderStudentSelector();
   }
 
   refreshStats() {
@@ -520,23 +574,22 @@ class PECSApplication {
 
     if (!totalCountEl) return;
 
+    const stuLogs = this.getStudentLogs();
     const todayStr = new Date().toLocaleDateString();
-    const todayLogs = this.logs.filter(l => l.dateStr === todayStr);
-    const indepCount = this.logs.filter(l => l.independent !== false).length;
-    const indepRate = this.logs.length > 0 ? Math.round((indepCount / this.logs.length) * 100) : 100;
+    const todayLogs = stuLogs.filter(l => l.dateStr === todayStr);
+    const indepCount = stuLogs.filter(l => l.independent !== false).length;
+    const indepRate = stuLogs.length > 0 ? Math.round((indepCount / stuLogs.length) * 100) : 100;
 
-    totalCountEl.textContent = this.logs.length;
+    totalCountEl.textContent = stuLogs.length;
     todayCountEl.textContent = todayLogs.length;
     if (indepRateEl) indepRateEl.textContent = `${indepRate}%`;
 
     const starterIds = STARTER_CARDS.map(s => s.id);
     const cardFrequencies = {};
-    this.logs.forEach(l => {
+    stuLogs.forEach(l => {
       if (l.cardIds) {
         l.cardIds.forEach(id => {
-          if (!starterIds.includes(id)) {
-            cardFrequencies[id] = (cardFrequencies[id] || 0) + 1;
-          }
+          if (!starterIds.includes(id)) cardFrequencies[id] = (cardFrequencies[id] || 0) + 1;
         });
       }
     });
@@ -549,15 +602,13 @@ class PECSApplication {
         return found ? `${found.text}(${count})` : id;
       });
 
-    if (topCardsEl) {
-      topCardsEl.textContent = topList.length > 0 ? topList.join(' · ') : '暂无数据';
-    }
+    if (topCardsEl) topCardsEl.textContent = topList.length > 0 ? topList.join(' · ') : '暂无数据';
 
     if (logsTbody) {
       logsTbody.innerHTML = '';
-      const recentLogs = this.logs.slice(0, 20);
+      const recentLogs = stuLogs.slice(0, 25);
       if (recentLogs.length === 0) {
-        logsTbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:18px;">尚无沟通记录，儿童完成一次朗读或交换后自动记录</td></tr>`;
+        logsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">该生尚无沟通学习记录，前往「开始沟通训练」完成一次组句后自动保存</td></tr>`;
       } else {
         recentLogs.forEach(l => {
           const tr = document.createElement('tr');
@@ -566,6 +617,7 @@ class PECSApplication {
             : `<span style="color:#B45309;background:#FEF3C7;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;">辅助引导</span>`;
           tr.innerHTML = `
             <td>${l.dateStr} ${l.timeStr}</td>
+            <td><strong>${l.studentName || this.getActiveStudent().name}</strong></td>
             <td><strong style="color:#0284c7;">${l.sentenceText}</strong></td>
             <td><span class="recommend-tag">${l.context}</span></td>
             <td>${modeBadge}</td>
@@ -575,10 +627,10 @@ class PECSApplication {
       }
     }
 
-    this.renderCharts();
+    this.renderCharts(stuLogs);
   }
 
-  renderCharts() {
+  renderCharts(stuLogs) {
     const trendContainer = document.getElementById('chartTrend');
     if (!trendContainer) return;
 
@@ -589,7 +641,7 @@ class PECSApplication {
       d.setDate(d.getDate() - i);
       const str = d.toLocaleDateString();
       days.push((d.getMonth() + 1) + '/' + d.getDate());
-      counts.push(this.logs.filter(l => l.dateStr === str).length);
+      counts.push(stuLogs.filter(l => l.dateStr === str).length);
     }
 
     const maxCount = Math.max(...counts, 8);
@@ -612,9 +664,7 @@ class PECSApplication {
       const y = height - padding - (c / maxCount) * (height - 2 * padding);
       svg += `<circle cx="${x}" cy="${y}" r="4.5" fill="#0284C7" />`;
       svg += `<text x="${x}" y="${height - 6}" font-size="10" fill="#64748B" text-anchor="middle">${days[i]}</text>`;
-      if (c > 0) {
-        svg += `<text x="${x}" y="${y - 8}" font-size="10" font-weight="bold" fill="#0369A1" text-anchor="middle">${c}</text>`;
-      }
+      if (c > 0) svg += `<text x="${x}" y="${y - 8}" font-size="10" font-weight="bold" fill="#0369A1" text-anchor="middle">${c}</text>`;
     });
 
     svg += `</svg>`;
@@ -622,6 +672,101 @@ class PECSApplication {
   }
 
   bindEvents() {
+    // 主菜单卡片导航
+    document.querySelectorAll('.menu-big-card[data-nav]').forEach(card => {
+      card.addEventListener('click', () => {
+        this.switchView(card.dataset.nav);
+      });
+    });
+
+    // 返回主菜单
+    const backBtn = document.getElementById('btnBackToMenu');
+    if (backBtn) backBtn.addEventListener('click', () => this.switchView('menu'));
+
+    // 切换学生档案
+    const stuSel = document.getElementById('studentSelect');
+    if (stuSel) {
+      stuSel.addEventListener('change', (e) => {
+        this.activeStudentId = e.target.value;
+        this.saveStudents();
+        this.renderStudentSelector();
+        this.refreshStats();
+        this.refreshRecommendations();
+        if (this.assessmentManager) {
+          this.assessmentManager.renderFormValues();
+          this.assessmentManager.renderComparisonChart();
+          this.assessmentManager.renderProcessHistory();
+        }
+      });
+    }
+
+    // 新增学生弹窗
+    const btnOpenAddStu = document.getElementById('btnOpenAddStudent');
+    const addStuModal = document.getElementById('addStudentModal');
+    const btnConfirmAddStu = document.getElementById('btnConfirmAddStudent');
+    if (btnOpenAddStu && addStuModal) {
+      btnOpenAddStu.addEventListener('click', () => {
+        document.getElementById('inputNewStudentName').value = '';
+        addStuModal.classList.add('active');
+      });
+    }
+    if (btnConfirmAddStu) {
+      btnConfirmAddStu.addEventListener('click', () => {
+        const name = document.getElementById('inputNewStudentName').value.trim();
+        const age = parseInt(document.getElementById('inputNewStudentAge').value, 10) || 5;
+        if (!name) return alert('请输入学生姓名');
+        const newStu = { id: 'stu_' + Date.now(), name, age };
+        this.students.push(newStu);
+        this.activeStudentId = newStu.id;
+        this.saveStudents();
+        this.renderStudentSelector();
+        this.refreshStats();
+        addStuModal.classList.remove('active');
+      });
+    }
+
+    // 记录与评估子页切换
+    const btnRecStats = document.getElementById('btnTabRecStats');
+    const btnRecAssess = document.getElementById('btnTabRecAssess');
+    const subStats = document.getElementById('recSub_stats');
+    const subAssess = document.getElementById('recSub_assess');
+    if (btnRecStats && btnRecAssess) {
+      btnRecStats.addEventListener('click', () => {
+        btnRecStats.classList.add('active');
+        btnRecAssess.classList.remove('active');
+        subStats.style.display = 'block';
+        subAssess.style.display = 'none';
+      });
+      btnRecAssess.addEventListener('click', () => {
+        btnRecAssess.classList.add('active');
+        btnRecStats.classList.remove('active');
+        subAssess.style.display = 'block';
+        subStats.style.display = 'none';
+      });
+    }
+
+    // 制卡与词库子页切换
+    const btnStCreate = document.getElementById('btnTabStudioCreate');
+    const btnStLib = document.getElementById('btnTabStudioLib');
+    const subCreate = document.getElementById('studioSub_create');
+    const subLib = document.getElementById('studioSub_lib');
+    if (btnStCreate && btnStLib) {
+      btnStCreate.addEventListener('click', () => {
+        btnStCreate.classList.add('active');
+        btnStLib.classList.remove('active');
+        subCreate.style.display = 'block';
+        subLib.style.display = 'none';
+      });
+      btnStLib.addEventListener('click', () => {
+        btnStLib.classList.add('active');
+        btnStCreate.classList.remove('active');
+        subLib.style.display = 'block';
+        subCreate.style.display = 'none';
+        this.refreshCardLibraryManager();
+      });
+    }
+
+    // 句子条与朗读事件
     const btnSpeak = document.getElementById('btnSpeakSentence');
     if (btnSpeak) btnSpeak.addEventListener('click', () => this.speakSentence(true));
 
@@ -643,7 +788,6 @@ class PECSApplication {
       });
     }
 
-    // 递卡社交交换按钮
     const btnExchange = document.getElementById('btnExchangeShow');
     if (btnExchange) btnExchange.addEventListener('click', () => this.openExchangeShowcase());
 
@@ -656,7 +800,6 @@ class PECSApplication {
     const btnConfirmPrompt = document.getElementById('btnConfirmPrompted');
     if (btnConfirmPrompt) btnConfirmPrompt.addEventListener('click', () => this.confirmExchange(false));
 
-    // 句子条拖放
     const stripBoard = document.getElementById('sentenceStripBoard');
     if (stripBoard) {
       stripBoard.addEventListener('dragover', (e) => {
@@ -674,14 +817,9 @@ class PECSApplication {
             this.addToSentence(card);
             this.speakSingleCard(card);
           }
-        } catch (err) {
-          console.error('拖拽解析失败', err);
-        }
+        } catch (err) {}
       });
     }
-
-    const btnParentMode = document.getElementById('btnParentMode');
-    if (btnParentMode) btnParentMode.addEventListener('click', () => this.showChildLockModal());
 
     document.querySelectorAll('.btn-close-modal').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -689,72 +827,15 @@ class PECSApplication {
       });
     });
 
-    document.querySelectorAll('.modal-tab-btn').forEach(tabBtn => {
-      tabBtn.addEventListener('click', (e) => {
-        const targetTab = e.target.dataset.tab;
-        document.querySelectorAll('.modal-tab-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
-        e.target.classList.add('active');
-        const activePane = document.getElementById(`tabPane_${targetTab}`);
-        if (activePane) activePane.classList.add('active');
-      });
-    });
-
-    // 搜索卡库
     const searchInput = document.getElementById('inputSearchLibrary');
     if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        this.refreshCardLibraryManager(e.target.value.trim());
-      });
+      searchInput.addEventListener('input', (e) => this.refreshCardLibraryManager(e.target.value.trim()));
     }
 
     this.initCardCreator();
     this.initSettingsEvents();
   }
 
-  showChildLockModal() {
-    const modal = document.getElementById('childLockModal');
-    const n1 = Math.floor(Math.random() * 8) + 2;
-    const n2 = Math.floor(Math.random() * 8) + 2;
-    const expected = n1 + n2;
-
-    const questionEl = document.getElementById('lockQuestion');
-    const inputEl = document.getElementById('lockAnswerInput');
-    const confirmBtn = document.getElementById('btnConfirmLock');
-
-    if (questionEl) questionEl.textContent = `请计算：${n1} + ${n2} = ?`;
-    if (inputEl) {
-      inputEl.value = '';
-      setTimeout(() => inputEl.focus(), 100);
-    }
-
-    modal.classList.add('active');
-
-    const handleConfirm = () => {
-      if (parseInt(inputEl.value, 10) === expected) {
-        modal.classList.remove('active');
-        this.openParentDashboard();
-      } else {
-        alert('答案有误，请家长或老师重新作答');
-        inputEl.value = '';
-        inputEl.focus();
-      }
-      confirmBtn.removeEventListener('click', handleConfirm);
-    };
-
-    confirmBtn.addEventListener('click', handleConfirm);
-  }
-
-  openParentDashboard() {
-    const modal = document.getElementById('parentDashboardModal');
-    if (modal) {
-      modal.classList.add('active');
-      this.refreshStats();
-      this.refreshCardLibraryManager();
-    }
-  }
-
-  // 拍照做卡工坊 + 自动拼音 + 真人录音
   initCardCreator() {
     const fileInput = document.getElementById('inputCardPhoto');
     const previewWrap = document.getElementById('cardPhotoPreview');
@@ -763,7 +844,6 @@ class PECSApplication {
     const pinyinInput = document.getElementById('inputCardPinyin');
     const btnSave = document.getElementById('btnSaveNewCard');
     const btnPreviewVoice = document.getElementById('btnPreviewVoice');
-
     const btnToggleRecord = document.getElementById('btnToggleRecord');
     const btnPlayRecorded = document.getElementById('btnPlayRecorded');
     const btnClearRecord = document.getElementById('btnClearRecord');
@@ -771,7 +851,6 @@ class PECSApplication {
 
     let currentImageDataUrl = '';
 
-    // 输入汉字自动匹配拼音
     if (textInput && pinyinInput) {
       textInput.addEventListener('input', (e) => {
         const autoPy = autoGeneratePinyin(e.target.value);
@@ -779,15 +858,12 @@ class PECSApplication {
       });
     }
 
-    if (previewWrap && fileInput) {
-      previewWrap.addEventListener('click', () => fileInput.click());
-    }
+    if (previewWrap && fileInput) previewWrap.addEventListener('click', () => fileInput.click());
 
     if (fileInput) {
       fileInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
-
         const reader = new FileReader();
         reader.onload = (event) => {
           const img = new Image();
@@ -796,14 +872,9 @@ class PECSApplication {
             canvas.width = 256;
             canvas.height = 256;
             const ctx = canvas.getContext('2d');
-
             const size = Math.min(img.width, img.height);
-            const sx = (img.width - size) / 2;
-            const sy = (img.height - size) / 2;
-
-            ctx.drawImage(img, sx, sy, size, size, 0, 0, 256, 256);
+            ctx.drawImage(img, (img.width - size) / 2, (img.height - size) / 2, size, size, 0, 0, 256, 256);
             currentImageDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-
             if (previewImg) {
               previewImg.src = currentImageDataUrl;
               previewImg.style.display = 'block';
@@ -815,7 +886,6 @@ class PECSApplication {
       });
     }
 
-    // 家长真人录音逻辑
     if (btnToggleRecord) {
       btnToggleRecord.addEventListener('click', async () => {
         if (this.mediaRecorder && this.mediaRecorder.state === 'recording') {
@@ -844,18 +914,16 @@ class PECSApplication {
           };
           this.mediaRecorder.start();
           btnToggleRecord.textContent = '⏹️ 停止录音';
-          if (recordStatusText) recordStatusText.textContent = '🔴 正在录音中，请清晰读出词汇...';
+          if (recordStatusText) recordStatusText.textContent = '🔴 正在录音中...';
         } catch (err) {
-          alert('无法访问麦克风，请检查浏览器权限或直接使用系统离线TTS');
+          alert('无法访问麦克风，请检查浏览器权限或直接使用离线TTS');
         }
       });
     }
 
     if (btnPlayRecorded) {
       btnPlayRecorded.addEventListener('click', () => {
-        if (this.currentRecordedAudio) {
-          new Audio(this.currentRecordedAudio).play();
-        }
+        if (this.currentRecordedAudio) new Audio(this.currentRecordedAudio).play();
       });
     }
 
@@ -882,26 +950,18 @@ class PECSApplication {
         const pinyin = pinyinInput.value.trim();
         const category = document.getElementById('selectCardCategory').value;
         const tag = document.getElementById('selectCardTag').value;
+        if (!text) return alert('请输入词汇汉字！');
 
-        if (!text) {
-          alert('请输入词汇汉字！');
-          return;
-        }
-
-        // 自动匹配 Fitzgerald Key 色彩
-        const posMap = {
-          food: 'noun', toy: 'noun', action: 'verb',
-          daily: 'verb', emotion: 'adj', people: 'people', social: 'social'
-        };
+        const posMap = { food: 'noun', toy: 'noun', action: 'verb', daily: 'verb', emotion: 'adj', people: 'people', social: 'social' };
         const pos = posMap[category] || 'noun';
         const fz = FITZGERALD_COLORS[pos] || FITZGERALD_COLORS.noun;
 
         const newCard = {
           id: 'custom_' + Date.now(),
-          text: text,
-          pinyin: pinyin,
-          category: category,
-          pos: pos,
+          text,
+          pinyin,
+          category,
+          pos,
           tags: [tag, 'custom'],
           color: fz.bg,
           borderColor: fz.border,
@@ -916,17 +976,13 @@ class PECSApplication {
         this.refreshCardsView();
         this.refreshRecommendations();
         this.refreshCardLibraryManager();
-
-        alert(`成功制作新卡片【${text}】！已加入卡库。`);
+        alert(`成功制作新卡片【${text}】！`);
 
         textInput.value = '';
         pinyinInput.value = '';
         if (previewImg) previewImg.style.display = 'none';
         currentImageDataUrl = '';
         this.currentRecordedAudio = '';
-        if (recordStatusText) recordStatusText.textContent = '未录制自定义语音 (将使用系统TTS)';
-        if (btnPlayRecorded) btnPlayRecorded.style.display = 'none';
-        if (btnClearRecord) btnClearRecord.style.display = 'none';
       });
     }
   }
@@ -952,7 +1008,6 @@ class PECSApplication {
           <span style="font-size:15px; font-weight:bold; color:#0F172A;">${card.text}</span>
           <span style="font-size:12px; color:#64748B;">${card.pinyin || ''}</span>
           <span class="recommend-tag">${card.category}</span>
-          ${card.customAudio ? '<span title="已录音">🎙️</span>' : ''}
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
           <button class="btn-action-ghost btn-toggle-vis" style="padding:4px 10px; font-size:12px; ${card.hidden ? 'opacity:0.6;' : 'background:#DCFCE7;color:#15803D;border-color:#86EFAC;'}">
@@ -962,8 +1017,7 @@ class PECSApplication {
         </div>
       `;
 
-      const visBtn = item.querySelector('.btn-toggle-vis');
-      visBtn.addEventListener('click', () => {
+      item.querySelector('.btn-toggle-vis').addEventListener('click', () => {
         card.hidden = !card.hidden;
         this.saveCards();
         this.refreshCardsView();
@@ -1017,23 +1071,21 @@ class PECSApplication {
       });
     }
 
-    // 导出 CSV 行为报表
     const btnExportCSV = document.getElementById('btnExportLogsCSV');
     if (btnExportCSV) {
       btnExportCSV.addEventListener('click', () => {
-        if (this.logs.length === 0) {
-          alert('暂无行为日志可导出');
-          return;
-        }
-        const header = '\uFEFF日期,时间,表达句子,情境,卡片数,表达方式\n';
-        const rows = this.logs.map(l =>
-          `${l.dateStr},${l.timeStr},"${l.sentenceText}",${l.context},${l.cardCount},${l.independent !== false ? '自主表达' : '辅助引导'}`
+        const stu = this.getActiveStudent();
+        const stuLogs = this.getStudentLogs();
+        if (stuLogs.length === 0) return alert('该生暂无学习记录可导出');
+        const header = '\uFEFF学生姓名,日期,时间,表达句子,情境,卡片数,表达方式\n';
+        const rows = stuLogs.map(l =>
+          `${l.studentName || stu.name},${l.dateStr},${l.timeStr},"${l.sentenceText}",${l.context},${l.cardCount},${l.independent !== false ? '自主表达' : '辅助引导'}`
         ).join('\n');
         const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `电子PECS_沟通行为日志_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `${stu.name}_学习记录_${new Date().toISOString().slice(0, 10)}.csv`;
         a.click();
         URL.revokeObjectURL(url);
       });
@@ -1042,13 +1094,7 @@ class PECSApplication {
     const btnExport = document.getElementById('btnExportPack');
     if (btnExport) {
       btnExport.addEventListener('click', () => {
-        const bundle = {
-          version: '2.0',
-          appName: '声动星河电子PECS',
-          exportedAt: new Date().toISOString(),
-          cards: this.cards,
-          logs: this.logs
-        };
+        const bundle = { version: '2.0', appName: '声动星河电子PECS', exportedAt: new Date().toISOString(), students: this.students, cards: this.cards, logs: this.logs };
         const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -1077,11 +1123,9 @@ class PECSApplication {
               this.refreshRecommendations();
               this.refreshCardLibraryManager();
               alert(`成功导入卡包！包含 ${data.cards.length} 张沟通卡。`);
-            } else {
-              alert('卡包格式不合规，未包含有效卡片数据');
             }
           } catch (err) {
-            alert('卡包文件解析失败，请检查文件格式');
+            alert('卡包文件解析失败');
           }
         };
         reader.readAsText(file);
@@ -1091,7 +1135,7 @@ class PECSApplication {
     const btnReset = document.getElementById('btnResetDefaults');
     if (btnReset) {
       btnReset.addEventListener('click', () => {
-        if (confirm('确定要恢复系统默认词库吗？自定义卡片将被重置。')) {
+        if (confirm('确定要恢复系统默认词库吗？')) {
           this.cards = [...DEFAULT_CARDS];
           this.saveCards();
           this.refreshCardsView();

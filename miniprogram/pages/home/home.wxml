@@ -1,0 +1,80 @@
+<!-- pages/home/home.wxml -->
+<view class="container">
+  <!-- 当前学生档案栏 -->
+  <view class="student-banner">
+    <view class="stu-left">
+      <text class="stu-avatar">🧒</text>
+      <view>
+        <text class="stu-lbl">当前学习学生</text>
+        <picker mode="selector" range="{{studentNames}}" value="{{studentIdx}}" bindchange="onStudentChange">
+          <text class="stu-name">{{activeStudent.name}} ({{activeStudent.age}}岁) ▾</text>
+        </picker>
+      </view>
+    </view>
+    <view class="stu-right">
+      <text class="stu-count">{{studentLogCount}} 次</text>
+      <text class="stu-add-btn" bindtap="openAddStudent">➕ 新增</text>
+    </view>
+  </view>
+
+  <!-- 极简4大核心功能主菜单 -->
+  <view class="menu-list">
+    <navigator url="/pages/index/index" class="menu-item primary">
+      <text class="m-icon">🧩</text>
+      <view class="m-body">
+        <text class="m-title">开始沟通训练</text>
+        <text class="m-desc">极简儿童图片交换板 · 组句朗读 · 自动记录学习数据</text>
+      </view>
+      <text class="m-arrow">›</text>
+    </navigator>
+
+    <navigator url="/pages/stats/stats" class="menu-item green">
+      <text class="m-icon">📊</text>
+      <view class="m-body">
+        <text class="m-title">学生学习数据记录</text>
+        <text class="m-desc">查看该生沟通流水 · 自主表达率 · 导出IEP报告</text>
+      </view>
+      <text class="m-arrow">›</text>
+    </navigator>
+
+    <navigator url="/pages/assessment/assessment" class="menu-item">
+      <text class="m-icon">📋</text>
+      <view class="m-body">
+        <text class="m-title">临床评估量表 (前/过程/后测)</text>
+        <text class="m-desc">Vineland基线 · ABC量表 · 词汇测验 · PECS阶段监测</text>
+      </view>
+      <text class="m-arrow">›</text>
+    </navigator>
+
+    <navigator url="/pages/create/create" class="menu-item">
+      <text class="m-icon">📷</text>
+      <view class="m-body">
+        <text class="m-title">拍照做卡与管理</text>
+        <text class="m-desc">3秒拍实物制卡 · 家长录音 · 卡片显隐控制</text>
+      </view>
+      <text class="m-arrow">›</text>
+    </navigator>
+
+    <navigator url="/pages/settings/settings" class="menu-item">
+      <text class="m-icon">⚙️</text>
+      <view class="m-body">
+        <text class="m-title">语音与系统设置</text>
+        <text class="m-desc">语速微调 · 大卡入门模式 · 离线备份与临床声明</text>
+      </view>
+      <text class="m-arrow">›</text>
+    </navigator>
+  </view>
+
+  <!-- 新增学生弹窗 -->
+  <view wx:if="{{showAddModal}}" class="modal-mask">
+    <view class="modal-box">
+      <text class="modal-title">➕ 新增学生档案</text>
+      <input class="m-input" placeholder="输入学生姓名/昵称" value="{{newStuName}}" bindinput="onNameInput" />
+      <input class="m-input" type="number" placeholder="年龄 (岁)" value="{{newStuAge}}" bindinput="onAgeInput" />
+      <view class="m-btns">
+        <button class="btn-cancel" bindtap="closeAddStudent">取消</button>
+        <button class="btn-primary btn-ok" bindtap="confirmAddStudent">保存</button>
+      </view>
+    </view>
+  </view>
+</view>

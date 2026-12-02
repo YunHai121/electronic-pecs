@@ -30,20 +30,10 @@ const PECS_PHASES = [
 class AssessmentManager {
   constructor(appInstance) {
     this.app = appInstance;
-    this.data = {
-      baseline: {
-        childAge: '4.5',
-        vinelandLevel: 'deficit', // deficit | mild | normal (Tamanaha 2023)
-        cognitiveTool: 'WPPSI/WISC-III 参考',
-        notes: ''
-      },
-      preTest: null,
-      postTest: null,
-      processLogs: [] // PECS Phase + Vocal Mands + Aggressive behavior
-    };
+    this.allData = {}; // keyed by studentId
     this.quizState = {
       active: false,
-      mode: 'pre', // 'pre' | 'post'
+      mode: 'pre',
       items: [],
       currentIndex: 0,
       score: 0
@@ -51,11 +41,24 @@ class AssessmentManager {
     this.load();
   }
 
+  get data() {
+    const sid = (this.app && this.app.activeStudentId) ? this.app.activeStudentId : 'stu_default';
+    if (!this.allData[sid]) {
+      this.allData[sid] = {
+        baseline: { childAge: '5', vinelandLevel: 'deficit', cognitiveTool: 'WPPSI/WISC-III 参考', notes: '' },
+        preTest: null,
+        postTest: null,
+        processLogs: []
+      };
+    }
+    return this.allData[sid];
+  }
+
   load() {
     try {
-      const raw = localStorage.getItem('pecs_assessments_v1');
+      const raw = localStorage.getItem('pecs_assessments_v2');
       if (raw) {
-        this.data = { ...this.data, ...JSON.parse(raw) };
+        this.allData = JSON.parse(raw);
       }
     } catch (e) {
       console.error('加载评估数据失败', e);
@@ -63,7 +66,7 @@ class AssessmentManager {
   }
 
   save() {
-    localStorage.setItem('pecs_assessments_v1', JSON.stringify(this.data));
+    localStorage.setItem('pecs_assessments_v2', JSON.stringify(this.allData));
   }
 
   initUI() {

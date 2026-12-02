@@ -5,6 +5,8 @@ App({
   globalData: {
     cards: [],
     logs: [],
+    students: [{ id: 'stu_default', name: '晨晨', age: 5 }],
+    activeStudentId: 'stu_default',
     settings: {
       rate: 0.85,
       gridDensity: 'standard', // 'standard' (3列) | 'beginner' (2列大卡)
@@ -30,10 +32,31 @@ App({
       this.globalData.logs = storedLogs;
     }
 
+    const storedStudents = wx.getStorageSync('pecs_students_v1');
+    if (storedStudents && Array.isArray(storedStudents) && storedStudents.length > 0) {
+      this.globalData.students = storedStudents;
+    }
+    const activeId = wx.getStorageSync('pecs_active_student_id');
+    if (activeId) {
+      this.globalData.activeStudentId = activeId;
+    }
+
     const storedSettings = wx.getStorageSync('pecs_settings_v2');
     if (storedSettings) {
       this.globalData.settings = { ...this.globalData.settings, ...storedSettings };
     }
+  },
+
+  getActiveStudent() {
+    return (this.globalData.students || []).find(s => s.id === this.globalData.activeStudentId)
+      || { id: 'stu_default', name: '晨晨', age: 5 };
+  },
+
+  saveStudents(students, activeId) {
+    this.globalData.students = students;
+    this.globalData.activeStudentId = activeId;
+    wx.setStorageSync('pecs_students_v1', students);
+    wx.setStorageSync('pecs_active_student_id', activeId);
   },
 
   saveCards(cards) {
@@ -51,9 +74,12 @@ App({
     const pad = n => String(n).padStart(2, '0');
     const dateStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
     const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    const stu = this.getActiveStudent();
 
     const entry = {
       id: 'log_' + Date.now(),
+      studentId: stu.id,
+      studentName: stu.name,
       timestamp: Date.now(),
       dateStr,
       timeStr,

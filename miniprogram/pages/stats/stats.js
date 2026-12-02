@@ -12,7 +12,9 @@ Page({
   },
 
   onShow() {
-    const logs = app.globalData.logs || [];
+    const stu = app.getActiveStudent();
+    const allLogs = app.globalData.logs || [];
+    const logs = allLogs.filter(l => !l.studentId || l.studentId === stu.id);
     const cards = app.globalData.cards || [];
     const now = new Date();
     const pad = n => String(n).padStart(2, '0');
@@ -53,9 +55,10 @@ Page({
   },
 
   copyReport() {
+    const stu = app.getActiveStudent();
     const { totalCount, todayCount, indepRate, topCards } = this.data;
     const topStr = topCards.map(t => `${t.name}(${t.count}次)`).join('、') || '暂无';
-    const report = `【声动星河 · 电子PECS 沟通行为报告】\n累计主动沟通：${totalCount} 次\n今日沟通次数：${todayCount} 次\n自主表达比例：${indepRate}%\n高频核心词汇：${topStr}\n（数据本地记录，供特教IEP评估参考）`;
+    const report = `【声动星河 · 电子PECS 学生学习报告】\n学生姓名：${stu.name} (${stu.age}岁)\n累计主动沟通：${totalCount} 次\n今日沟通次数：${todayCount} 次\n自主表达比例：${indepRate}%\n高频核心词汇：${topStr}\n（数据本地记录，供特教IEP评估参考）`;
 
     wx.setClipboardData({
       data: report,
