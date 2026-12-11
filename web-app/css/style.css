@@ -1091,3 +1091,1021 @@ body {
     font-size: 15px;
   }
 }
+
+
+/* ========================================================
+   V3.0 升级样式：登录页、双角色控制、主干工作流、六阶段训练与双端响应式
+   ======================================================== */
+
+/* 儿童模式自动隐藏家长管理元素 */
+body.role-is-child .parent-only {
+  display: none !important;
+}
+
+/* 顶部平板/桌面端导航 */
+.desktop-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.nav-pill {
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  color: #475569;
+  padding: 7px 13px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.nav-pill:hover {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+}
+
+.nav-pill.active {
+  background: #E0F2FE;
+  border-color: #0284C7;
+  color: #0369A1;
+  box-shadow: 0 2px 6px rgba(2, 132, 199, 0.14);
+}
+
+/* 双角色切换胶囊 */
+.role-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  border: 2px solid;
+  transition: all 0.2s ease;
+}
+
+.role-switch-pill.role-parent {
+  background: #EFF6FF;
+  border-color: #93C5FD;
+  color: #1D4ED8;
+}
+
+.role-switch-pill.role-child {
+  background: #FEF3C7;
+  border-color: #F59E0B;
+  color: #B45309;
+}
+
+.child-mode-banner {
+  background: linear-gradient(135deg, #FEF3C7, #FDE68A);
+  border: 2px solid #F59E0B;
+  border-radius: 16px;
+  padding: 12px 18px;
+  margin-bottom: 18px;
+  color: #92400E;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 登录与注册页面 */
+.login-view {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(circle at top left, #E0F2FE 0%, #F4F7FB 55%, #ECFDF5 100%);
+}
+
+.login-cartoon-card {
+  width: 100%;
+  max-width: 440px;
+  background: #FFFFFF;
+  border: 2.5px solid #BAE6FD;
+  border-radius: 28px;
+  padding: 32px 28px;
+  box-shadow: 0 18px 40px rgba(2, 132, 199, 0.12);
+}
+
+.login-hero {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.login-logo-circle {
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 12px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, #38BDF8, #0284C7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25);
+}
+
+.login-hero h2 {
+  font-size: 22px;
+  font-weight: 900;
+  color: #0F172A;
+  margin-bottom: 6px;
+}
+
+.login-hero p {
+  font-size: 13px;
+  color: #64748B;
+}
+
+.login-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  background: #F1F5F9;
+  padding: 5px;
+  border-radius: 14px;
+  margin-bottom: 18px;
+}
+
+.login-tab {
+  border: none;
+  background: transparent;
+  padding: 9px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #64748B;
+  cursor: pointer;
+}
+
+.login-tab.active {
+  background: #FFFFFF;
+  color: #0284C7;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+}
+
+.login-error-msg {
+  color: #DC2626;
+  font-size: 12px;
+  font-weight: 700;
+  min-height: 18px;
+  margin-bottom: 8px;
+}
+
+.login-footer-tip {
+  text-align: center;
+  font-size: 12px;
+  color: #94A3B8;
+  margin-top: 16px;
+}
+
+.student-banner-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+/* 系统主干工作流向导 */
+.workflow-card {
+  background: #FFFFFF;
+  border: 2px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
+}
+
+.workflow-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.workflow-sub {
+  font-size: 12px;
+  color: #64748B;
+  margin-left: 8px;
+}
+
+.workflow-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.workflow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1.5px solid #E2E8F0;
+  background: #F8FAFC;
+  font-size: 12px;
+  font-weight: 700;
+  color: #475569;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.workflow-step.step-done {
+  background: #ECFDF5;
+  border-color: #6EE7B7;
+  color: #047857;
+}
+
+.workflow-step.step-active {
+  background: #EFF6FF;
+  border-color: #3B82F6;
+  color: #1D4ED8;
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.16);
+}
+
+.workflow-arrow {
+  color: #94A3B8;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+/* ========================================================
+   PECS 六阶段训练界面样式
+   ======================================================== */
+.phase-select-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.phase-select-card {
+  background: #FFFFFF;
+  border: 2px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 14px;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.18s ease;
+}
+
+.phase-select-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--phase-color, #0284C7);
+}
+
+.phase-select-card.active {
+  border-color: var(--phase-color, #0284C7);
+  background: linear-gradient(180deg, #FFFFFF 0%, var(--phase-bg, #F0F9FF) 100%);
+  box-shadow: 0 6px 16px rgba(2, 132, 199, 0.14);
+}
+
+.phase-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.phase-badge {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 8px;
+}
+
+.phase-mini-stat {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.phase-p1-bar {
+  flex: 1;
+  height: 6px;
+  background: #E2E8F0;
+  border-radius: 99px;
+  overflow: hidden;
+  max-width: 70px;
+}
+
+.phase-p1-fill {
+  height: 100%;
+  background: #0284C7;
+  border-radius: 99px;
+}
+
+.phase-card-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.phase-card-goal {
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.phase-assist-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 8px;
+  width: fit-content;
+}
+
+.phase-assist-pill.human_recommended {
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.phase-assist-pill.virtual_lead {
+  background: #DCFCE7;
+  color: #15803D;
+}
+
+.phase-config-box {
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 16px;
+}
+
+.config-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.config-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #334155;
+  min-width: 110px;
+}
+
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.round-chip, .mode-chip, .phase3-sub-chip, .phase3-inline-btn, .reinforcer-chip {
+  background: #FFFFFF;
+  border: 1.5px solid #CBD5E1;
+  color: #475569;
+  padding: 7px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.round-chip.active, .mode-chip.active, .phase3-sub-chip.active, .phase3-inline-btn.active, .reinforcer-chip.active {
+  background: #E0F2FE;
+  border-color: #0284C7;
+  color: #0369A1;
+}
+
+/* 训练舞台 */
+.stage-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.round-badge {
+  background: #0284C7;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 5px 14px;
+  border-radius: 12px;
+}
+
+.stage-progress-bar {
+  width: 100%;
+  height: 8px;
+  background: #E2E8F0;
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 16px;
+}
+
+.stage-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38BDF8, #10B981);
+  transition: width 0.3s ease;
+}
+
+.phase-rule-banner {
+  background: #F0F9FF;
+  border: 1.5px solid #BAE6FD;
+  border-radius: 14px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #0369A1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.p1-counter-pill {
+  background: #FFFFFF;
+  border: 1.5px solid #7DD3FC;
+  padding: 4px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+/* 卡通伙伴舞台 */
+.partner-stage {
+  background: linear-gradient(135deg, #FFFBEB 0%, #F0F9FF 100%);
+  border: 2.5px dashed #93C5FD;
+  border-radius: 22px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+  transition: all 0.25s ease;
+}
+
+.partner-stage.distance-medium {
+  transform: scale(0.95);
+  border-color: #F59E0B;
+}
+
+.partner-stage.distance-far {
+  transform: scale(0.88);
+  border-color: #10B981;
+  opacity: 0.95;
+}
+
+.partner-stage.drop-highlight {
+  background: #DCFCE7;
+  border-color: #10B981;
+  transform: scale(1.02);
+}
+
+.partner-avatar-box {
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.partner-svg {
+  width: 78px;
+  height: 78px;
+}
+
+.partner-name-tag {
+  font-size: 12px;
+  font-weight: 800;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.partner-bubble-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.partner-speech-bubble {
+  background: #FFFFFF;
+  border: 2px solid #BAE6FD;
+  border-radius: 16px;
+  padding: 10px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #0F172A;
+  box-shadow: var(--shadow-sm);
+}
+
+.partner-held-item {
+  background: #FFFFFF;
+  border: 2px solid #FDBA74;
+  border-radius: 16px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #9A3412;
+}
+
+.held-item-icon {
+  width: 44px;
+  height: 44px;
+}
+
+.held-item-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+/* 训练卡片尺寸分级（支持 Phase I 超大卡 到 Phase III 渐进缩小） */
+.train-card {
+  border: 3px solid;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  box-shadow: 0 5px 12px rgba(15, 23, 42, 0.07);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  user-select: none;
+}
+
+.train-card:active {
+  transform: scale(0.96);
+}
+
+.train-card-xl { width: 170px; height: 195px; }
+.train-card-lg { width: 138px; height: 160px; }
+.train-card-md { width: 112px; height: 132px; }
+.train-card-sm { width: 92px; height: 110px; padding: 6px; }
+
+.train-card-pinyin { font-size: 11px; color: #64748B; font-weight: 700; }
+.train-card-icon { width: 64px; height: 64px; margin: 4px 0; }
+.train-card-sm .train-card-icon { width: 44px; height: 44px; }
+.train-card-xl .train-card-icon { width: 88px; height: 88px; }
+.train-card-text { font-size: 16px; font-weight: 900; color: #0F172A; }
+.train-card-sm .train-card-text { font-size: 13px; }
+.train-card-xl .train-card-text { font-size: 20px; }
+
+.phase-toolbar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.reinforcer-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.phase-single-card-arena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: #F8FAFC;
+  border-radius: 20px;
+  border: 2px solid #E2E8F0;
+}
+
+.arena-hint {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+.human-assist-bar {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.btn-assist-ok {
+  background: #DCFCE7;
+  border: 2px solid #22C55E;
+  color: #15803D;
+  padding: 10px 18px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.btn-assist-help {
+  background: #FEF3C7;
+  border: 2px solid #F59E0B;
+  color: #B45309;
+  padding: 10px 18px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Phase II */
+.p2-play-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px;
+  background: #FFFBEB;
+  border-radius: 20px;
+  border: 2px solid #FDE68A;
+}
+
+.p2-countdown {
+  margin-top: 12px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #B45309;
+}
+
+.p2-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: #F8FAFC;
+  border: 2px solid #E2E8F0;
+  border-radius: 20px;
+  padding: 16px;
+}
+
+.comm-book-box {
+  background: #EFF6FF;
+  border: 2.5px solid #93C5FD;
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 170px;
+}
+
+.comm-book-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: #1D4ED8;
+  margin-bottom: 8px;
+}
+
+.book-picked-badge {
+  font-size: 13px;
+  font-weight: 800;
+  color: #059669;
+  padding: 16px 10px;
+}
+
+.p2-step-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-width: 210px;
+}
+
+.done-step {
+  background: #DCFCE7 !important;
+  border-color: #22C55E !important;
+  color: #15803D !important;
+}
+
+/* Phase III */
+.phase3-cards-grid {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 20px;
+  background: #F8FAFC;
+  border-radius: 20px;
+  border: 2px solid #E2E8F0;
+}
+
+.p3-feedback-msg {
+  text-align: center;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #D97706;
+  min-height: 22px;
+}
+
+@keyframes gentleShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.gentle-shake {
+  animation: gentleShake 0.4s ease;
+}
+
+/* Phase IV - VI 魔鬼粘句带 */
+.velcro-strip-board {
+  background: #FFFFFF;
+  border: 3px dashed #93C5FD;
+  border-radius: 20px;
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.velcro-slot {
+  min-width: 104px;
+  min-height: 118px;
+  border-radius: 16px;
+  border: 2px dashed #CBD5E1;
+  background: #F8FAFC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: #94A3B8;
+  padding: 4px;
+}
+
+.velcro-slot.empty-target {
+  border-color: #3B82F6;
+  background: #EFF6FF;
+  color: #2563EB;
+}
+
+.velcro-slot.filled {
+  border: none;
+  background: transparent;
+}
+
+.strip-plus {
+  font-size: 20px;
+  font-weight: 900;
+  color: #64748B;
+}
+
+.phase-board-columns {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.board-col-starter {
+  background: #EFF6FF;
+  border: 1.5px solid #BFDBFE;
+  border-radius: 18px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.board-col-items {
+  flex: 1;
+  min-width: 240px;
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 12px;
+}
+
+.col-label {
+  font-size: 12px;
+  font-weight: 800;
+  color: #475569;
+  margin-bottom: 10px;
+}
+
+.phase-items-mini-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@keyframes pulseGuide {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.45); }
+  50% { box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+}
+
+.pulse-guide {
+  border-radius: 20px;
+  animation: pulseGuide 1.8s infinite;
+}
+
+.pulse-guide-strong {
+  border-radius: 20px;
+  animation: pulseGuide 1.0s infinite;
+  transform: scale(1.04);
+}
+
+.btn-mini-speak {
+  background: #E0F2FE;
+  border: 1.5px solid #7DD3FC;
+  color: #0369A1;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  margin-left: 8px;
+}
+
+.prompt-level-tag {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+
+.prompt-level-tag.level-strong { background: #FEF3C7; color: #B45309; }
+.prompt-level-tag.level-weak { background: #DBEAFE; color: #1D4ED8; }
+.prompt-level-tag.level-none { background: #DCFCE7; color: #15803D; }
+
+/* 激励与结算弹窗 */
+.reward-modal-card {
+  text-align: center;
+  max-width: 360px;
+  border: 3px solid #FDE047;
+  background: linear-gradient(180deg, #FFFBEB 0%, #FFFFFF 100%);
+}
+
+.reward-stars {
+  font-size: 36px;
+  margin-bottom: 8px;
+}
+
+.summary-badge {
+  background: #DCFCE7;
+  color: #15803D;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.summary-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.summary-metric {
+  background: #F8FAFC;
+  border: 1.5px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 12px;
+  text-align: center;
+}
+
+.summary-metric span {
+  display: block;
+  font-size: 12px;
+  color: #64748B;
+}
+
+.summary-metric strong {
+  font-size: 20px;
+  font-weight: 900;
+  color: #0F172A;
+}
+
+/* 报告与评估双栏排版 */
+.charts-dual-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.abc-sliders-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.process-input-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 10px;
+}
+
+.studio-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.report-summary-card {
+  margin-top: 10px;
+  background: #F0F9FF;
+  border: 1.5px solid #BAE6FD;
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #334155;
+}
+
+/* 手机端底部固定 TabBar */
+.mobile-tabbar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .desktop-nav {
+    display: none;
+  }
+
+  .mobile-tabbar {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(255, 255, 255, 0.98);
+    border-top: 1.5px solid #E2E8F0;
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    z-index: 60;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.06);
+  }
+
+  .tab-item {
+    background: transparent;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 18px;
+    color: #64748B;
+    padding: 4px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+
+  .tab-item small {
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .tab-item.active {
+    color: #0284C7;
+    background: #E0F2FE;
+  }
+
+  body {
+    padding-bottom: 76px;
+  }
+
+  .phase-select-grid,
+  .charts-dual-grid,
+  .abc-sliders-grid,
+  .studio-two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .process-input-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .train-card-xl { width: 146px; height: 168px; }
+  .partner-stage { flex-direction: column; text-align: center; }
+  .partner-bubble-wrap { justify-content: center; }
+  .role-switch-pill { padding: 6px 10px; font-size: 12px; }
+}

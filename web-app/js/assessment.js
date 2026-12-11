@@ -237,6 +237,9 @@ class AssessmentManager {
     this.tempVocScore = undefined;
     this.save();
     this.renderComparisonChart();
+    if (this.app && this.app.renderWorkflowStepper) {
+      this.app.renderWorkflowStepper();
+    }
     alert(`已保存【${stage === 'pre' ? '事前基线 (Pre-Test)' : '事后复测 (Post-Test)'}】评估记录！ABC 总分：${total} 分`);
   }
 
@@ -324,10 +327,72 @@ class AssessmentManager {
     svg += `</svg>`;
     container.innerHTML = svg;
 
-    if (summaryEl && pre && post) {
-      const diffABC = preTotal - postTotal;
-      const diffVoc = postVoc - preVoc;
-      summaryEl.innerHTML = `📊 对比结果：ABC 异常行为总分变化 <strong>${diffABC >= 0 ? '下降 ' + diffABC : '上升 ' + Math.abs(diffABC)} 分</strong>（文献1对照基准：86.5 ➔ 61.0, p&lt;0.001）；词汇测验提升 <strong>${diffVoc >= 0 ? '+' + diffVoc : diffVoc}%</strong>。`;
+    if (summaryEl) {
+      const stuSessions = (this.app && this.app.trainingEngine) ? this.app.trainingEngine.getStudentSessions() : [];
+      const p1Count = (this.app && this.app.trainingEngine) ? this.app.trainingEngine.getPhase1Count() : 0;
+      const maxPhase = stuSessions.length > 0 ? Math.max(...stuSessions.map(s => s.phase)) : 0;
+      const avgIndep = stuSessions.length > 0
+        ? Math.round(stuSessions.reduce((a, b) => a + b.indepRate, 0) / stuSessions.length)
+        : 0;
+
+      if (pre && post) {
+        const diffABC = preTotal - postTotal;
+        const diffVoc = postVoc - preVoc;
+        summaryEl.innerHTML = `
+          <div style="font-weight:800;color:#0F172A;margin-bottom:6px;">📑 阶段综合分析报告</div>
+          <div>• <strong>前后测对比：</strong>ABC 行为总分${diffABC >= 0 ? '下降 <strong>' + diffABC + '</strong>' : '上升 ' + Math.abs(diffABC)} 分（分值越低越改善）；词汇测验正确率提升 <strong>${diffVoc >= 0 ? '+' + diffVoc : diffVoc}%</strong>。</div>
+          <div>• <strong>训练进展：</strong>已完成 <strong>${stuSessions.length}</strong> 组六阶段训练（最高至 Phase ${maxPhase || 'I'}），平均自主表达率 <strong>${avgIndep}%</strong>，Phase I 累计交换 <strong>${p1Count}/30</strong> 次。</div>
+          <div>• <strong>下一步建议：</strong>${maxPhase < 4 ? '继续巩固 Phase I–III 的自发取卡与区辨，向「我想要」句带过渡。' : '可重点推进 Phase V–VI 的提问应答与社会性陈述表达。'}</div>
+        `;
+      } else {
+        summaryEl.innerHTML = `
+          <div style="font-weight:800;color:#0F172A;margin-bottom:4px;">📑 当前评估提示</div>
+          <div>已完成 ${pre ? '事前基线 (Pre-Test)' : '事后复测 (Post-Test)'}，累计完成 <strong>${stuSessions.length}</strong> 组训练（Phase I 交换 ${p1Count}/30 次）。补全另一阶段量表后将自动生成完整对比分析报告。</div>
+        `;
+      }
     }
+  }
+
+  // 渲染「阶段训练自主表达率 & 正确率成长曲线」SVG
+  renderGrowthCurve() {
+    const container = document.getElementById('chartGrowthCurve');
+    if (!container) return;
+
+    const sessions = (this.app && this.app.trainingEngine)
+      ? [...this.app.trainingEngine.getStudentSessions()].reverse().slice(-10)
+      : [];
+
+    if (sessions.length === 0) {
+      container.innerHTML = `<div style="padding:22px;text-align:center;color:#64748B;font-size:12px;background:#F8FAFC;border-radius:12px;border:1px dashed #CBD5E1;">完成至少 1 组「PECS 六阶段训练」后，系统将在此绘制自主表达率与首次正确率成长曲线。</div>`;
+      return;
+    }
+
+    const w = 360;
+    const h = 140;
+    const pad = 26;
+    const n = sessions.length;
+
+    const getX = (i) => n === 1 ? w / 2 : pad + (i / (n - 1)) * (w - 2 * pad);
+    const getY = (val) => h - pad - (Math.min(100, Math.max(0, val)) / 100) * (h - 2 * pad);
+
+    const indepPts = sessions.map((s, i) => `${getX(i)},${getY(s.indepRate)}`).join(' ');
+    const accPts = sessions.map((s, i) => `${getX(i)},${getY(s.accRate)}`).join(' ');
+
+    let svg = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:140px;background:#F8FAFC;border-radius:12px;border:1px solid #E2E8F0;">`;
+    svg += `<line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="#CBD5E1" stroke-width="1.2"/>`;
+    svg += `<line x1="${pad}" y1="${pad}" x2="${w - pad}" y2="${pad}" stroke="#E2E8F0" stroke-dasharray="3,3" stroke-width="1"/>`;
+    if (n > 1) {
+      svg += `<polyline fill="none" stroke="#10B981" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" points="${indepPts}"/>`;
+      svg += `<polyline fill="none" stroke="#0284C7" stroke-width="2.2" stroke-dasharray="4,3" stroke-linecap="round" stroke-linejoin="round" points="${accPts}"/>`;
+    }
+    sessions.forEach((s, i) => {
+      const x = getX(i);
+      svg += `<circle cx="${x}" cy="${getY(s.indepRate)}" r="4" fill="#10B981"/>`;
+      svg += `<circle cx="${x}" cy="${getY(s.accRate)}" r="3.5" fill="#0284C7"/>`;
+      svg += `<text x="${x}" y="${h - 7}" font-size="9.5" fill="#64748B" text-anchor="middle">P${s.phaseCode}</text>`;
+    });
+    svg += `<text x="${w - 8}" y="14" font-size="9" fill="#10B981" font-weight="bold" text-anchor="end">● 自主率  -- 正确率</text>`;
+    svg += `</svg>`;
+    container.innerHTML = svg;
   }
 }

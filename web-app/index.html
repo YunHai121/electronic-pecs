@@ -2,98 +2,244 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0284C7">
-  <title>声动星河 · 电子PECS智能沟通与评估系统</title>
+  <title>声动星河 · 电子PECS智能沟通与六阶段训练系统</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-  <!-- 极简顶部导航栏 -->
-  <header class="top-header">
+  <!-- ========================================================
+       顶部导航栏 (含双角色切换与平板/桌面端功能导航)
+       ======================================================== -->
+  <header class="top-header" id="appTopHeader" style="display:none;">
     <div class="brand-section">
       <div class="brand-logo">🌟</div>
       <div class="brand-title">
-        <h1>声动星河 · 电子PECS <span class="badge">AAC循证版</span></h1>
+        <h1>声动星河 <span class="badge">PECS循证版</span></h1>
         <div class="brand-subtitle" id="headerStudentBadge">当前学生：晨晨 (5岁)</div>
       </div>
     </div>
 
+    <!-- 平板/桌面端主功能导航 -->
+    <nav class="desktop-nav" id="desktopNav">
+      <button type="button" class="nav-pill active" data-nav="menu">🏠 首页流程</button>
+      <button type="button" class="nav-pill" data-nav="training">🎯 六阶段训练</button>
+      <button type="button" class="nav-pill" data-nav="board">🧩 自由沟通板</button>
+      <button type="button" class="nav-pill parent-only" data-nav="records">📊 报告与评估</button>
+      <button type="button" class="nav-pill parent-only" data-nav="studio">📷 卡片工坊</button>
+      <button type="button" class="nav-pill parent-only" data-nav="settings">⚙️ 设置</button>
+    </nav>
+
     <div class="header-controls">
-      <button id="btnBackToMenu" class="btn-parent-mode" style="display:none;">
-        <span>⬅️</span>
-        <span>返回主菜单</span>
+      <!-- 双角色切换胶囊：家长模式 vs 儿童模式 -->
+      <button type="button" id="btnToggleRole" class="role-switch-pill role-parent" title="切换家长/儿童模式">
+        <span id="roleIcon">👨‍👩‍👧</span>
+        <span id="roleLabel">家长模式</span>
       </button>
     </div>
   </header>
 
   <!-- ========================================================
-       视图 0：主菜单首页 (Main Menu)
+       视图 -1：登录与注册页 (Login View)
        ======================================================== -->
-  <section id="mainMenuView" class="main-menu-view">
+  <section id="loginView" class="login-view">
+    <div class="login-cartoon-card">
+      <div class="login-hero">
+        <div class="login-logo-circle">🌟</div>
+        <h2>声动星河 · 电子PECS</h2>
+        <p>面向孤独症儿童的六阶段图片交换训练与辅助沟通平台</p>
+      </div>
+
+      <div class="login-tabs">
+        <button type="button" id="btnTabLogin" class="login-tab active">账号登录</button>
+        <button type="button" id="btnTabRegister" class="login-tab">注册家庭账号</button>
+      </div>
+
+      <form id="loginForm" class="login-form">
+        <div class="form-group">
+          <label>家长手机号 / 账号：</label>
+          <input type="text" id="inputLoginUser" class="form-control" placeholder="请输入账号或手机号" value="13800000001">
+        </div>
+        <div class="form-group">
+          <label>登录密码：</label>
+          <input type="password" id="inputLoginPass" class="form-control" placeholder="请输入密码" value="123456">
+        </div>
+        <div class="form-group" id="regNicknameGroup" style="display:none;">
+          <label>孩子昵称（建档用）：</label>
+          <input type="text" id="inputRegChildName" class="form-control" placeholder="例如：晨晨、小宇">
+        </div>
+
+        <div id="loginErrorMsg" class="login-error-msg"></div>
+
+        <button type="submit" id="btnSubmitAuth" class="btn-speak" style="width:100%;justify-content:center;font-size:16px;padding:13px;">
+          🚀 登录并进入工作流
+        </button>
+
+        <button type="button" id="btnQuickDemoLogin" class="btn-action-ghost" style="width:100%;justify-content:center;margin-top:10px;background:#F0F9FF;border-color:#BAE6FD;color:#0369A1;">
+          ✨ 一键体验演示账号（晨晨 · 5岁）
+        </button>
+      </form>
+
+      <div class="login-footer-tip">
+        🔒 数据本地优先存储，支持手机与平板离线使用
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       视图 0：主菜单与系统主干工作流首页 (Main Menu + Workflow)
+       ======================================================== -->
+  <section id="mainMenuView" class="main-menu-view" style="display:none;">
     <!-- 当前学生档案与切换条 -->
     <div class="student-banner">
       <div class="student-info">
         <div class="student-avatar">🧒</div>
         <div>
-          <div style="font-size:13px; color:#64748B; font-weight:700;">当前学习学生档案</div>
-          <div style="display:flex; align-items:center; gap:10px; margin-top:4px;">
-            <select id="studentSelect" class="form-control" style="padding:6px 12px; font-weight:800; width:auto; min-width:160px;"></select>
-            <button id="btnOpenAddStudent" class="btn-action-ghost" style="padding:6px 12px; font-size:13px;">➕ 新增学生</button>
+          <div style="font-size:12px; color:#64748B; font-weight:700;">当前学习档案 · <span id="accountBadgeText">家庭账号</span></div>
+          <div style="display:flex; align-items:center; gap:8px; margin-top:4px; flex-wrap:wrap;">
+            <select id="studentSelect" class="form-control" style="padding:6px 12px; font-weight:800; width:auto; min-width:150px;"></select>
+            <button type="button" id="btnOpenAddStudent" class="btn-action-ghost parent-only" style="padding:6px 12px; font-size:13px;">➕ 新增孩子</button>
           </div>
         </div>
       </div>
-      <div style="text-align:right;">
-        <div style="font-size:12px; color:#64748B;">该生累计学习沟通</div>
-        <div id="menuStudentTotalLogs" style="font-size:22px; font-weight:900; color:#0284C7;">0 次</div>
+      <div class="student-banner-right">
+        <div style="text-align:right;">
+          <div style="font-size:12px; color:#64748B;">累计沟通与练习</div>
+          <div id="menuStudentTotalLogs" style="font-size:22px; font-weight:900; color:#0284C7;">0 次</div>
+        </div>
+        <button type="button" id="btnLogout" class="btn-action-ghost parent-only" style="padding:6px 12px;font-size:12px;color:#64748B;">退出账号</button>
       </div>
     </div>
 
-    <!-- 4大核心功能主菜单 -->
+    <!-- 系统主干逻辑工作流条 (Workflow Stepper) -->
+    <div class="workflow-card parent-only">
+      <div class="workflow-header">
+        <div>
+          <strong>🧭 系统主干工作流</strong>
+          <span class="workflow-sub">登录建档 ➔ 前测定级 ➔ 六阶段训练 ➔ 后测复测 ➔ 对比与成长曲线</span>
+        </div>
+        <span id="workflowRecommendBadge" class="recommend-tag">推荐起点：Phase I</span>
+      </div>
+      <div id="workflowStepper" class="workflow-stepper"></div>
+    </div>
+
+    <!-- 儿童模式提示横幅（仅儿童模式下展示） -->
+    <div id="childModeBanner" class="child-mode-banner" style="display:none;">
+      <span>🌈 <strong>儿童专注练习模式已开启</strong>：界面已自动简化，点击下方大卡片开始练习吧！</span>
+    </div>
+
+    <!-- 核心功能入口大卡片 -->
     <div class="menu-cards-grid">
-      <button class="menu-big-card" data-nav="board" style="border-color:#BAE6FD; background:linear-gradient(135deg,#FFFFFF 0%,#F0F9FF 100%);">
+      <button type="button" class="menu-big-card" data-nav="training" style="border-color:#7DD3FC; background:linear-gradient(135deg,#FFFFFF 0%,#E0F2FE 100%);">
+        <span class="menu-big-icon">🎯</span>
+        <span class="menu-big-title">PECS 六阶段训练</span>
+        <span class="menu-big-desc">按 Phase I–VI 临床标准进行物品交换、距离坚持、图卡区辨、「我要」句带、提问应答与自发陈述练习。</span>
+      </button>
+
+      <button type="button" class="menu-big-card" data-nav="board" style="border-color:#BAE6FD; background:linear-gradient(135deg,#FFFFFF 0%,#F0F9FF 100%);">
         <span class="menu-big-icon">🧩</span>
-        <span class="menu-big-title">开始沟通训练</span>
-        <span class="menu-big-desc">进入极简儿童图片交换沟通板：点击/拖拽组句、离线语音朗读、递卡社交交换，自动记录该生学习数据。</span>
+        <span class="menu-big-title">自由沟通板</span>
+        <span class="menu-big-desc">日常高频使用：点击或拖拽具象卡通图卡到句子条，支持「我想要 / 我看到 / 这是」离线语音朗读与递卡交换。</span>
       </button>
 
-      <button class="menu-big-card" data-nav="records" style="border-color:#A7F3D0; background:linear-gradient(135deg,#FFFFFF 0%,#ECFDF5 100%);">
+      <button type="button" class="menu-big-card parent-only" data-nav="records" style="border-color:#A7F3D0; background:linear-gradient(135deg,#FFFFFF 0%,#ECFDF5 100%);">
         <span class="menu-big-icon">📊</span>
-        <span class="menu-big-title">学生学习数据与评估</span>
-        <span class="menu-big-desc">查看学生沟通学习记录、7日趋势、自主表达率，以及文献循证事前/过程/事后评估量表（Vineland / ABC / 词汇测验）。</span>
+        <span class="menu-big-title">前后测评估与成长曲线</span>
+        <span class="menu-big-desc">完成前测/后测（ABC量表与词汇测验），查看前后对比柱状图、训练成长曲线、过程记录与分析报告。</span>
       </button>
 
-      <button class="menu-big-card" data-nav="studio">
+      <button type="button" class="menu-big-card parent-only" data-nav="studio">
         <span class="menu-big-icon">📷</span>
         <span class="menu-big-title">制作与管理卡片</span>
-        <span class="menu-big-desc">3秒拍照做新卡（自动匹配拼音）、录制家长温暖原声、控制卡片显示与隐藏以配合阶梯训练。</span>
-      </button>
-
-      <button class="menu-big-card" data-nav="settings">
-        <span class="menu-big-icon">⚙️</span>
-        <span class="menu-big-title">语音与系统设置</span>
-        <span class="menu-big-desc">调节语速（0.5x~1.3x）、切换入门大卡/标准网格、导出学生数据与离线卡包、查看AAC临床声明。</span>
+        <span class="menu-big-desc">拍照做新卡（自动匹配拼音）、录制家长原声、控制词库卡片显示与隐藏以适配当前训练阶段。</span>
       </button>
     </div>
   </section>
 
   <!-- ========================================================
-       视图 1：极简儿童沟通板 (Board View)
+       视图 1：PECS 六阶段结构化训练 (Training View)
+       ======================================================== -->
+  <section id="trainingView" class="app-view" style="display:none;">
+    <!-- 阶段选择与轮数配置面板 -->
+    <div id="trainingSetupPanel" class="view-panel-card">
+      <div class="view-top-bar">
+        <div>
+          <h2 style="font-size:20px; font-weight:800;">🎯 PECS 六阶段结构化训练</h2>
+          <p style="font-size:12px; color:#64748B; margin-top:2px;">选择训练阶段、练习轮数与协助方式（支持虚拟伙伴引导与真人双人协助记录）</p>
+        </div>
+      </div>
+
+      <div id="phaseSelectGrid" class="phase-select-grid"></div>
+
+      <div class="phase-config-box">
+        <div id="phaseSetupDetail"></div>
+
+        <div id="phase3SubSelector" class="config-row" style="display:none;">
+          <span class="config-label">第三阶段子层级：</span>
+          <div class="chip-group">
+            <button type="button" class="phase3-sub-chip active" data-sub="3A">3A 喜欢 vs 无关物品</button>
+            <button type="button" class="phase3-sub-chip" data-sub="3B">3B 喜欢 vs 喜欢（渐进多卡缩小）</button>
+          </div>
+        </div>
+
+        <div class="config-row">
+          <span class="config-label">每次训练轮数：</span>
+          <div class="chip-group">
+            <button type="button" class="round-chip active" data-rounds="5">5 轮 (快速练习)</button>
+            <button type="button" class="round-chip" data-rounds="10">10 轮 (标准一组)</button>
+            <button type="button" class="round-chip" data-rounds="30">30 轮 (Phase I 达标组)</button>
+          </div>
+        </div>
+
+        <div class="config-row">
+          <span class="config-label">协助方式：</span>
+          <div class="chip-group">
+            <button type="button" class="mode-chip active" data-mode="virtual">🧸 虚拟伙伴主导引导</button>
+            <button type="button" class="mode-chip" data-mode="human">👨‍👩‍👧 真人协助 + 快捷记录</button>
+          </div>
+        </div>
+
+        <button type="button" id="btnStartTrainingSession" class="btn-speak" style="width:100%;justify-content:center;font-size:16px;padding:13px;margin-top:10px;">
+          ▶️ 开始本阶段训练
+        </button>
+      </div>
+    </div>
+
+    <!-- 正在进行的训练舞台 -->
+    <div id="trainingActiveStage" class="view-panel-card" style="display:none;">
+      <div class="stage-top-bar">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <button type="button" id="btnExitTrainingStage" class="btn-action-ghost" style="padding:6px 12px;font-size:13px;">⬅️ 退出本轮</button>
+          <strong id="stagePhaseTitle" style="font-size:16px;color:#0F172A;">第一阶段</strong>
+          <span id="stageAssistBadge" class="phase-assist-pill human_recommended"></span>
+        </div>
+        <div id="stageRoundLabel" class="round-badge">第 1 / 5 轮</div>
+      </div>
+
+      <div class="stage-progress-bar">
+        <div id="stageProgressFill" class="stage-progress-fill" style="width:0%;"></div>
+      </div>
+
+      <div id="trainingStageBody" class="training-stage-body"></div>
+    </div>
+  </section>
+
+  <!-- ========================================================
+       视图 2：极简儿童自由沟通板 (Board View)
        ======================================================== -->
   <section id="boardView" class="app-view" style="display:none; padding-top:10px;">
-    <!-- 情境快捷胶囊 -->
     <div class="context-bar-inner" id="contextPillsBar" style="margin-bottom:12px;">
       <span class="context-label">📍 情境:</span>
     </div>
 
     <main class="main-communication-area" style="padding:0;">
-      <!-- 标准化句子条 -->
       <section class="sentence-strip-container">
         <div class="strip-header">
           <div class="strip-title">
             <span>🧩</span>
-            <span>句子条</span>
+            <span>魔鬼粘句子条</span>
           </div>
           <div class="starter-switcher" id="starterSwitcher"></div>
         </div>
@@ -102,17 +248,16 @@
 
         <div class="strip-actions">
           <div class="strip-actions-left">
-            <button id="btnBackSentence" class="btn-action-ghost"><span>⌫</span> 撤销</button>
-            <button id="btnClearSentence" class="btn-action-ghost"><span>🗑️</span> 清空</button>
+            <button type="button" id="btnBackSentence" class="btn-action-ghost"><span>⌫</span> 撤销</button>
+            <button type="button" id="btnClearSentence" class="btn-action-ghost"><span>🗑️</span> 清空</button>
           </div>
           <div class="strip-actions-right">
-            <button id="btnExchangeShow" class="btn-exchange"><span>🤝</span> 递给大人看</button>
-            <button id="btnSpeakSentence" class="btn-speak"><span>🔊</span> <span>朗读整句</span></button>
+            <button type="button" id="btnExchangeShow" class="btn-exchange"><span>🤝</span> 递给大人看</button>
+            <button type="button" id="btnSpeakSentence" class="btn-speak"><span>🔊</span> <span>朗读整句</span></button>
           </div>
         </div>
       </section>
 
-      <!-- 情境高频推荐 -->
       <section class="recommend-section">
         <div class="recommend-header">
           <span>✨ 高频推荐</span>
@@ -121,41 +266,42 @@
         <div id="recommendList" class="recommend-list"></div>
       </section>
 
-      <!-- 分类过滤 -->
       <nav id="categoryNav" class="category-nav"></nav>
-
-      <!-- 核心卡片网格 -->
       <section id="cardsGrid" class="cards-grid-container"></section>
     </main>
   </section>
 
   <!-- ========================================================
-       视图 2：学生学习数据与临床评估记录 (Records & Assessment View)
+       视图 3：前后测评估、数据比对与成长曲线 (Records & Assessment View)
        ======================================================== -->
   <section id="recordsView" class="app-view" style="display:none;">
     <div class="view-panel-card">
       <div class="view-top-bar">
-        <h2 style="font-size:20px; font-weight:800;">📊 学生学习数据与临床评估记录</h2>
-        <div style="display:flex; gap:8px;">
-          <button id="btnTabRecStats" class="cat-tab-btn active" style="padding:8px 14px; font-size:13px;">📈 学习数据流水</button>
-          <button id="btnTabRecAssess" class="cat-tab-btn" style="padding:8px 14px; font-size:13px;">📋 事前/过程/事后量表</button>
+        <h2 style="font-size:20px; font-weight:800;">📊 数据比对、分析报告与成长曲线</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="btnTabRecStats" class="cat-tab-btn active" style="padding:8px 14px; font-size:13px;">📈 成长曲线与流水</button>
+          <button type="button" id="btnTabRecAssess" class="cat-tab-btn" style="padding:8px 14px; font-size:13px;">📋 前后测量表与报告</button>
         </div>
       </div>
 
-      <!-- 子页 A：学生学习数据 -->
+      <!-- 子页 A：成长曲线与学习数据流水 -->
       <div id="recSub_stats">
         <div class="stats-cards-grid">
           <div class="stat-metric-card">
-            <div class="stat-label">该生累计沟通</div>
+            <div class="stat-label">累计沟通/练习</div>
             <div id="statTotalCount" class="stat-value">0</div>
           </div>
           <div class="stat-metric-card">
-            <div class="stat-label">今日沟通次数</div>
+            <div class="stat-label">今日练习次数</div>
             <div id="statTodayCount" class="stat-value">0</div>
           </div>
           <div class="stat-metric-card">
             <div class="stat-label">自主表达率</div>
             <div id="statIndependentRate" class="stat-value">100%</div>
+          </div>
+          <div class="stat-metric-card">
+            <div class="stat-label">Phase I 达标进度</div>
+            <div id="statPhase1Progress" class="stat-value" style="font-size:22px;">0/30</div>
           </div>
           <div class="stat-metric-card" style="grid-column: span 2;">
             <div class="stat-label">高频掌握词汇 Top 5</div>
@@ -163,15 +309,21 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label>近 7 天学习活跃趋势：</label>
-          <div id="chartTrend"></div>
+        <div class="charts-dual-grid">
+          <div class="form-group">
+            <label>📈 阶段训练自主表达率 & 正确率成长曲线：</label>
+            <div id="chartGrowthCurve"></div>
+          </div>
+          <div class="form-group">
+            <label>📅 近 7 天每日活跃沟通趋势：</label>
+            <div id="chartTrend"></div>
+          </div>
         </div>
 
         <div class="form-group">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <label style="margin:0;">学生学习沟通流水记录 (自动按学生档案保存)：</label>
-            <button id="btnExportLogsCSV" class="btn-action-ghost" style="padding:5px 12px; font-size:12px;">📥 导出该生学习记录 (CSV)</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:8px;">
+            <label style="margin:0;">学生学习沟通流水记录：</label>
+            <button type="button" id="btnExportLogsCSV" class="btn-action-ghost" style="padding:5px 12px; font-size:12px;">📥 导出学习记录 (CSV)</button>
           </div>
           <div class="logs-table-wrap">
             <table class="logs-table">
@@ -180,7 +332,7 @@
                   <th>时间</th>
                   <th>学生</th>
                   <th>表达句子</th>
-                  <th>情境</th>
+                  <th>来源/情境</th>
                   <th>方式</th>
                 </tr>
               </thead>
@@ -190,12 +342,12 @@
         </div>
       </div>
 
-      <!-- 子页 B：文献循证事前/过程/事后评估量表 -->
+      <!-- 子页 B：文献循证事前/过程/事后评估量表与分析报告 -->
       <div id="recSub_assess" style="display:none;">
         <div class="disclaimer-card" style="background:#EFF6FF; border-color:#BAE6FD; margin-bottom:14px;">
           <div class="disclaimer-icon">📚</div>
           <div class="disclaimer-text" style="color:#0369A1;">
-            <strong>文献循证评估体系：</strong>依据 Tamanaha et al. (2023, CoDAS) 与 Fahliza et al. (2024, SLR)，支持该生的<strong>事前认知/适应基线（Vineland + ABC + 词汇前测）</strong>、<strong>过程性监测（PECS Phase I-VI + Vocal Mands）</strong>与<strong>事后复测对比</strong>。
+            <strong>前测 ➔ 训练 ➔ 后测对比体系：</strong>依据 Tamanaha et al. (2023) 与 Fahliza et al. (2024)，支持事前基线（Vineland + ABC + 词汇测验）、过程记录与事后复测对比分析。
           </div>
         </div>
 
@@ -220,28 +372,27 @@
 
         <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:14px; margin-bottom:14px;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <strong style="font-size:14px; color:#0F172A;">1. ABC 孤独症行为量表 (Tamanaha 2023)</strong>
-            <span style="font-size:11px; color:#64748B;">分值越低代表行为越改善</span>
+            <strong style="font-size:14px; color:#0F172A;">1. ABC 孤独症行为量表 (分值越低越改善)</strong>
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+          <div class="abc-sliders-grid">
             <div>
-              <label style="font-size:12px;">感觉 (SE): <strong id="abcVal_se" style="color:#0284c7;">14.5</strong> <span style="color:#94a3b8;font-size:11px;">(前14.5→后10.0)</span></label>
+              <label style="font-size:12px;">感觉 (SE): <strong id="abcVal_se" style="color:#0284c7;">14.5</strong></label>
               <input type="range" id="abc_se" min="0" max="30" step="0.5" value="14.5" style="width:100%;">
             </div>
             <div>
-              <label style="font-size:12px;">交往关系 (RE): <strong id="abcVal_re" style="color:#0284c7;">22.0</strong> <span style="color:#94a3b8;font-size:11px;">(前22.0→后18.5)</span></label>
+              <label style="font-size:12px;">交往关系 (RE): <strong id="abcVal_re" style="color:#0284c7;">22.0</strong></label>
               <input type="range" id="abc_re" min="0" max="40" step="0.5" value="22.0" style="width:100%;">
             </div>
             <div>
-              <label style="font-size:12px;">躯体物体使用 (CO): <strong id="abcVal_co" style="color:#0284c7;">20.0</strong> <span style="color:#94a3b8;font-size:11px;">(前20.0→后17.0)</span></label>
+              <label style="font-size:12px;">躯体物体使用 (CO): <strong id="abcVal_co" style="color:#0284c7;">20.0</strong></label>
               <input type="range" id="abc_co" min="0" max="35" step="0.5" value="20.0" style="width:100%;">
             </div>
             <div>
-              <label style="font-size:12px;">语言沟通 (LGG): <strong id="abcVal_lgg" style="color:#0284c7;">13.5</strong> <span style="color:#94a3b8;font-size:11px;">(前13.5→后9.5)</span></label>
+              <label style="font-size:12px;">语言沟通 (LGG): <strong id="abcVal_lgg" style="color:#0284c7;">13.5</strong></label>
               <input type="range" id="abc_lgg" min="0" max="30" step="0.5" value="13.5" style="width:100%;">
             </div>
             <div>
-              <label style="font-size:12px;">个人社交自理 (PS): <strong id="abcVal_ps" style="color:#0284c7;">18.5</strong> <span style="color:#94a3b8;font-size:11px;">(前18.5→后10.0)</span></label>
+              <label style="font-size:12px;">个人社交自理 (PS): <strong id="abcVal_ps" style="color:#0284c7;">18.5</strong></label>
               <input type="range" id="abc_ps" min="0" max="30" step="0.5" value="18.5" style="width:100%;">
             </div>
           </div>
@@ -261,26 +412,26 @@
           </div>
         </div>
 
-        <button type="button" id="btnSaveAssessment" class="btn-speak" style="width:100%; justify-content:center; font-size:15px; margin-bottom:16px;">💾 保存该生当前阶段评估 (Pre / Post)</button>
+        <button type="button" id="btnSaveAssessment" class="btn-speak" style="width:100%; justify-content:center; font-size:15px; margin-bottom:16px;">💾 保存当前阶段评估 (Pre / Post)</button>
 
         <div class="form-group">
-          <label>事前 (Pre-Test) vs 事后 (Post-Test) 疗效对比：</label>
+          <label>📊 事前 (Pre-Test) vs 事后 (Post-Test) 数据比对与分析报告：</label>
           <div id="assessComparisonChart"></div>
-          <div id="assessSummaryText" style="font-size:12px; color:#334155; margin-top:6px;"></div>
+          <div id="assessSummaryText" class="report-summary-card"></div>
         </div>
 
         <div style="background:#F8FAFC; border:1.5px solid #E2E8F0; border-radius:14px; padding:14px;">
           <strong style="font-size:14px; color:#0F172A; display:block; margin-bottom:10px;">3. 过程性阶段监测 (PECS Phase I-VI + Vocal Mands)</strong>
-          <div style="display:grid; grid-template-columns:1.2fr 1fr 1fr auto; gap:8px; align-items:end; margin-bottom:10px;">
+          <div class="process-input-grid">
             <div>
               <label style="font-size:11px;">当前达成阶段</label>
               <select id="processPhaseSelect" class="form-control" style="padding:6px 8px; font-size:13px;">
-                <option value="I">Phase I (物理交换)</option>
+                <option value="I">Phase I (物品交换)</option>
                 <option value="II">Phase II (距离坚持)</option>
-                <option value="III">Phase III (图片辨别)</option>
-                <option value="IV" selected>Phase IV (句子条)</option>
+                <option value="III">Phase III (图卡区辨)</option>
+                <option value="IV" selected>Phase IV (我要句带)</option>
                 <option value="V">Phase V (应答提问)</option>
-                <option value="VI">Phase VI (自发评论)</option>
+                <option value="VI">Phase VI (自发陈述)</option>
               </select>
             </div>
             <div>
@@ -305,15 +456,15 @@
   </section>
 
   <!-- ========================================================
-       视图 3：制作与管理卡片 (Studio & Library View)
+       视图 4：制作与管理卡片 (Studio & Library View)
        ======================================================== -->
   <section id="studioView" class="app-view" style="display:none;">
     <div class="view-panel-card">
       <div class="view-top-bar">
         <h2 style="font-size:20px; font-weight:800;">📷 制作与管理卡片</h2>
         <div style="display:flex; gap:8px;">
-          <button id="btnTabStudioCreate" class="cat-tab-btn active" style="padding:8px 14px; font-size:13px;">➕ 拍照做新卡</button>
-          <button id="btnTabStudioLib" class="cat-tab-btn" style="padding:8px 14px; font-size:13px;">📁 词库显隐管理</button>
+          <button type="button" id="btnTabStudioCreate" class="cat-tab-btn active" style="padding:8px 14px; font-size:13px;">➕ 拍照做新卡</button>
+          <button type="button" id="btnTabStudioLib" class="cat-tab-btn" style="padding:8px 14px; font-size:13px;">📁 词库显隐管理</button>
         </div>
       </div>
 
@@ -341,7 +492,7 @@
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+        <div class="studio-two-col">
           <div class="form-group">
             <label>所属分类 (Fitzgerald Key 色彩)：</label>
             <select id="selectCardCategory" class="form-control">
@@ -380,8 +531,8 @@
         </div>
 
         <div style="display: flex; gap: 12px; margin-top: 12px;">
-          <button id="btnPreviewVoice" class="btn-action-ghost" style="flex: 1; justify-content:center;">🔊 TTS试听</button>
-          <button id="btnSaveNewCard" class="btn-speak" style="flex: 2; justify-content: center; font-size: 15px;">💾 保存并生成卡片</button>
+          <button type="button" id="btnPreviewVoice" class="btn-action-ghost" style="flex: 1; justify-content:center;">🔊 TTS试听</button>
+          <button type="button" id="btnSaveNewCard" class="btn-speak" style="flex: 2; justify-content: center; font-size: 15px;">💾 保存并生成卡片</button>
         </div>
       </div>
 
@@ -395,7 +546,7 @@
   </section>
 
   <!-- ========================================================
-       视图 4：语音与系统设置 (Settings View)
+       视图 5：语音与系统设置 (Settings View)
        ======================================================== -->
   <section id="settingsView" class="app-view" style="display:none;">
     <div class="view-panel-card">
@@ -405,12 +556,12 @@
         <div class="disclaimer-icon">⚠️</div>
         <div class="disclaimer-text">
           <strong>专业AAC评估与临床使用声明：</strong><br>
-          本系统为特需儿童日常辅助沟通与视觉增强工具，不替代正规医疗康复机构对儿童语言与认知发育阶段的专业AAC临床评估。
+          本系统为特需儿童日常辅助沟通与六阶段视觉训练工具，不替代正规医疗康复机构对儿童语言与认知发育阶段的专业AAC临床评估。
         </div>
       </div>
 
       <div class="form-group">
-        <label>训练阶段与网格密度调节：</label>
+        <label>自由沟通板网格密度调节：</label>
         <select id="settingGridDensity" class="form-control">
           <option value="standard">标准模式 (Phase IV+ 丰富词库网格)</option>
           <option value="beginner">入门大卡模式 (Phase I-III 超大触控靶心)</option>
@@ -430,14 +581,72 @@
       <div class="form-group" style="padding-top: 12px; border-top: 1px solid #E2E8F0;">
         <label>数据本地优先与离线卡包备份：</label>
         <div style="display: flex; gap: 10px; flex-wrap:wrap; margin-top:8px;">
-          <button id="btnExportPack" class="btn-action-ghost" style="flex: 1; justify-content:center;">📥 导出离线卡包 (JSON)</button>
-          <button id="btnImportPack" class="btn-action-ghost" style="flex: 1; justify-content:center;">📤 导入离线卡包</button>
-          <button id="btnResetDefaults" class="btn-action-ghost" style="color:#ef4444; border-color:#fca5a5;">🔄 恢复默认词库</button>
+          <button type="button" id="btnExportPack" class="btn-action-ghost" style="flex: 1; justify-content:center;">📥 导出离线卡包 (JSON)</button>
+          <button type="button" id="btnImportPack" class="btn-action-ghost" style="flex: 1; justify-content:center;">📤 导入离线卡包</button>
+          <button type="button" id="btnResetDefaults" class="btn-action-ghost" style="color:#ef4444; border-color:#fca5a5;">🔄 恢复默认词库</button>
           <input type="file" id="inputImportFile" accept=".json" style="display: none;">
         </div>
       </div>
     </div>
   </section>
+
+  <!-- ========================================================
+       手机端底部固定 TabBar (<768px 显示)
+       ======================================================== -->
+  <nav class="mobile-tabbar" id="mobileTabbar" style="display:none;">
+    <button type="button" class="tab-item active" data-nav="menu"><span>🏠</span><small>首页</small></button>
+    <button type="button" class="tab-item" data-nav="training"><span>🎯</span><small>训练</small></button>
+    <button type="button" class="tab-item" data-nav="board"><span>🧩</span><small>沟通板</small></button>
+    <button type="button" class="tab-item parent-only" data-nav="records"><span>📊</span><small>报告</small></button>
+    <button type="button" class="tab-item parent-only" data-nav="studio"><span>📷</span><small>制卡</small></button>
+  </nav>
+
+  <!-- ========================================================
+       弹窗：单轮温和奖励浮层 (Round Reward Overlay)
+       ======================================================== -->
+  <div id="roundRewardOverlay" class="modal-overlay">
+    <div class="modal-card reward-modal-card">
+      <div class="reward-stars">⭐ 🌟 ⭐</div>
+      <h3 id="roundRewardTitle">交换成功！</h3>
+      <p id="roundRewardDesc"></p>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       弹窗：训练结算与下一步工作流 (Training Summary Modal)
+       ======================================================== -->
+  <div id="trainingSummaryModal" class="modal-overlay">
+    <div class="modal-card" style="max-width:460px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <h3 style="font-size:19px;">🎉 本组训练完成</h3>
+        <button type="button" class="btn-close-modal">✕</button>
+      </div>
+      <div id="trainingSummaryBody"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+        <button type="button" id="btnSummaryNextPhase" class="btn-speak" style="justify-content:center;">➡️ 进入下一阶段</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="btnSummaryGoPost" class="btn-action-ghost" style="flex:1;justify-content:center;">📋 去进行后测复测</button>
+          <button type="button" id="btnSummaryGoReport" class="btn-action-ghost" style="flex:1;justify-content:center;">📈 查看成长曲线</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
+       弹窗：儿童模式切回家长模式验证 (Parent Gate Modal)
+       ======================================================== -->
+  <div id="parentGateModal" class="modal-overlay">
+    <div class="modal-card lock-dialog-card" style="max-width:360px;">
+      <h3>🔒 家长身份确认</h3>
+      <p style="font-size:13px;color:#64748B;margin:8px 0 14px;">为防止孩子误触管理界面，请回答下方简单问题切回家长模式：</p>
+      <div id="parentGateQuestion" style="font-size:22px;font-weight:900;color:#0284C7;margin-bottom:12px;">3 + 4 = ?</div>
+      <input type="number" id="inputParentGateAnswer" class="form-control" placeholder="输入答案" style="text-align:center;font-size:18px;margin-bottom:12px;">
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button type="button" class="btn-action-ghost btn-close-modal">取消</button>
+        <button type="button" id="btnConfirmParentGate" class="btn-speak" style="padding:8px 20px;">确认解锁</button>
+      </div>
+    </div>
+  </div>
 
   <!-- ========================================================
        弹窗：递卡社交交换展示 (PECS Exchange Showcase)
@@ -446,26 +655,26 @@
     <div class="modal-card exchange-modal-card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span class="recommend-tag" style="font-size:13px;">🤝 PECS 社交交换展示模式</span>
-        <button class="btn-close-modal">✕</button>
+        <button type="button" class="btn-close-modal">✕</button>
       </div>
       <div id="exchangeCardsShowcase" class="exchange-cards-showcase"></div>
       <div id="exchangeSentenceText" class="exchange-sentence-text">我想要 苹果</div>
       <div style="display:flex; gap:12px; justify-content:center; flex-wrap:wrap;">
-        <button id="btnExchangeSpeak" class="btn-speak" style="font-size:16px; padding:12px 24px;"><span>🔊</span> 再读一遍</button>
-        <button id="btnConfirmIndependent" class="btn-action-ghost" style="background:#DCFCE7; border-color:#22C55E; color:#15803D; padding:12px 20px;"><span>✅</span> 大人已回应 (自主表达)</button>
-        <button id="btnConfirmPrompted" class="btn-action-ghost" style="background:#FEF3C7; border-color:#F59E0B; color:#B45309; padding:12px 18px;"><span>👏</span> 辅助引导完成</button>
+        <button type="button" id="btnExchangeSpeak" class="btn-speak" style="font-size:16px; padding:12px 24px;"><span>🔊</span> 再读一遍</button>
+        <button type="button" id="btnConfirmIndependent" class="btn-action-ghost" style="background:#DCFCE7; border-color:#22C55E; color:#15803D; padding:12px 20px;"><span>✅</span> 大人已回应 (自主表达)</button>
+        <button type="button" id="btnConfirmPrompted" class="btn-action-ghost" style="background:#FEF3C7; border-color:#F59E0B; color:#B45309; padding:12px 18px;"><span>👏</span> 辅助引导完成</button>
       </div>
     </div>
   </div>
 
   <!-- ========================================================
-       弹窗：新增学生档案 (Add Student Modal)
+       弹窗：新增孩子档案 (Add Student Modal)
        ======================================================== -->
   <div id="addStudentModal" class="modal-overlay">
     <div class="modal-card lock-dialog-card" style="text-align:left; max-width:400px;">
-      <h3 style="margin-bottom:14px;">➕ 新增学生档案</h3>
+      <h3 style="margin-bottom:14px;">➕ 新增孩子档案</h3>
       <div class="form-group">
-        <label>学生姓名/昵称：</label>
+        <label>孩子姓名/昵称：</label>
         <input type="text" id="inputNewStudentName" class="form-control" placeholder="例如：小宇">
       </div>
       <div class="form-group">
@@ -473,13 +682,14 @@
         <input type="number" id="inputNewStudentAge" class="form-control" value="5" min="2" max="15">
       </div>
       <div style="display:flex; gap:10px; justify-content:flex-end;">
-        <button class="btn-action-ghost btn-close-modal">取消</button>
-        <button id="btnConfirmAddStudent" class="btn-speak" style="padding:8px 20px; font-size:14px;">保存并切换</button>
+        <button type="button" class="btn-action-ghost btn-close-modal">取消</button>
+        <button type="button" id="btnConfirmAddStudent" class="btn-speak" style="padding:8px 20px; font-size:14px;">保存并切换</button>
       </div>
     </div>
   </div>
 
   <script src="js/cards-data.js"></script>
+  <script src="js/pecs-training.js"></script>
   <script src="js/assessment.js"></script>
   <script src="js/app.js"></script>
 </body>

@@ -1,0 +1,8 @@
+{
+  "appId": "com.shengdongxinghe.epecs",
+  "appName": "声动星河电子PECS",
+  "webDir": "../web-app",
+  "server": {
+    "androidScheme": "https"
+  }
+}

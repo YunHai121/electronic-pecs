@@ -1,5 +1,6 @@
 /**
- * 声动星河 · 电子PECS系统 前端核心控制器 (极简主菜单 + 学生学习数据档案版)
+ * 声动星河 · 电子PECS系统 前端核心控制器
+ * 支持：账号登录建档、家长/儿童双角色切换、主干工作流向导、六阶段训练、自由沟通板、AndroidTTS 桥接
  */
 
 class PECSApplication {
@@ -13,6 +14,13 @@ class PECSApplication {
     this.students = [{ id: 'stu_default', name: '晨晨', age: 5 }];
     this.activeStudentId = 'stu_default';
     this.currentView = 'menu';
+
+    // 账号与双角色状态
+    this.accounts = [];
+    this.currentUser = null;
+    this.roleMode = 'parent'; // 'parent' | 'child'
+    this.authTab = 'login';   // 'login' | 'register'
+    this.gateAnswer = 7;
 
     this.settings = {
       rate: 0.85,
@@ -43,13 +51,20 @@ class PECSApplication {
     this.updateSentenceStrip();
     this.refreshCardsView();
     this.refreshRecommendations();
-    this.bindEvents();
-    this.refreshStats();
+
+    if (typeof PECSTrainingEngine !== 'undefined') {
+      this.trainingEngine = new PECSTrainingEngine(this);
+      this.trainingEngine.initUI();
+    }
     if (typeof AssessmentManager !== 'undefined') {
       this.assessmentManager = new AssessmentManager(this);
       this.assessmentManager.initUI();
     }
-    this.switchView('menu');
+
+    this.bindEvents();
+    this.refreshStats();
+    this.applyAuthAndRoleState();
+
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
@@ -57,6 +72,25 @@ class PECSApplication {
 
   loadState() {
     try {
+      // 账号系统初始化（含默认演示账号）
+      const storedAccounts = localStorage.getItem('pecs_accounts_v1');
+      if (storedAccounts) {
+        this.accounts = JSON.parse(storedAccounts);
+      } else {
+        this.accounts = [{ username: '13800000001', password: '123456', label: '晨晨家庭' }];
+        localStorage.setItem('pecs_accounts_v1', JSON.stringify(this.accounts));
+      }
+
+      const storedUser = localStorage.getItem('pecs_current_user_v1');
+      if (storedUser) {
+        this.currentUser = JSON.parse(storedUser);
+      }
+
+      const storedRole = localStorage.getItem('pecs_role_mode_v1');
+      if (storedRole === 'child' || storedRole === 'parent') {
+        this.roleMode = storedRole;
+      }
+
       const storedCards = localStorage.getItem('pecs_custom_cards_v2');
       if (storedCards) {
         this.cards = JSON.parse(storedCards);
@@ -114,11 +148,161 @@ class PECSApplication {
     localStorage.setItem('pecs_settings', JSON.stringify(this.settings));
   }
 
+  // ========================================================
+  // 登录鉴权 & 家长/儿童双角色状态控制
+  // ========================================================
+  applyAuthAndRoleState() {
+    const loginView = document.getElementById('loginView');
+    const topHeader = document.getElementById('appTopHeader');
+    const mobileTabbar = document.getElementById('mobileTabbar');
+    const accountBadge = document.getElementById('accountBadgeText');
+
+    if (!this.currentUser) {
+      if (loginView) loginView.style.display = 'flex';
+      if (topHeader) topHeader.style.display = 'none';
+      if (mobileTabbar) mobileTabbar.style.display = 'none';
+      ['mainMenuView', 'trainingView', 'boardView', 'recordsView', 'studioView', 'settingsView'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      return;
+    }
+
+    if (loginView) loginView.style.display = 'none';
+    if (topHeader) topHeader.style.display = 'flex';
+    if (mobileTabbar) mobileTabbar.style.display = '';
+    if (accountBadge) accountBadge.textContent = this.currentUser.label || this.currentUser.username;
+
+    this.applyRoleMode();
+    this.switchView('menu');
+  }
+
+  applyRoleMode() {
+    const isChild = this.roleMode === 'child';
+    document.body.classList.toggle('role-is-child', isChild);
+
+    const btnRole = document.getElementById('btnToggleRole');
+    const roleIcon = document.getElementById('roleIcon');
+    const roleLabel = document.getElementById('roleLabel');
+    const childBanner = document.getElementById('childModeBanner');
+
+    if (btnRole && roleIcon && roleLabel) {
+      if (isChild) {
+        btnRole.className = 'role-switch-pill role-child';
+        roleIcon.textContent = '🧒';
+        roleLabel.textContent = '儿童模式 (点击切回)';
+      } else {
+        btnRole.className = 'role-switch-pill role-parent';
+        roleIcon.textContent = '👨‍👩‍👧';
+        roleLabel.textContent = '家长模式';
+      }
+    }
+    if (childBanner) childBanner.style.display = isChild ? 'flex' : 'none';
+
+    if (isChild && ['records', 'studio', 'settings'].includes(this.currentView)) {
+      this.switchView('menu');
+    }
+  }
+
+  // ========================================================
+  // 系统主干逻辑工作流条 (Workflow Stepper)
+  // ========================================================
+  renderWorkflowStepper() {
+    const container = document.getElementById('workflowStepper');
+    const recBadge = document.getElementById('workflowRecommendBadge');
+    if (!container) return;
+
+    const assessData = this.assessmentManager ? this.assessmentManager.data : {};
+    const hasPre = !!(assessData && assessData.preTest);
+    const hasPost = !!(assessData && assessData.postTest);
+    const stuSessions = this.trainingEngine ? this.trainingEngine.getStudentSessions() : [];
+    const hasTrained = stuSessions.length > 0;
+
+    // 根据前测自动推荐起始阶段
+    let recPhase = 1;
+    if (hasPre) {
+      const voc = assessData.preTest.vocScore || 0;
+      const abc = assessData.preTest.abcTotal || 0;
+      if (voc >= 80 && abc <= 65) recPhase = 4;
+      else if (voc >= 60) recPhase = 3;
+      else if (voc >= 40) recPhase = 2;
+      else recPhase = 1;
+    }
+    if (recBadge) {
+      recBadge.textContent = hasPre ? `前测推荐起点：Phase ${PECS_PHASE_META[recPhase - 1].code}` : '建议先完成前测定级';
+    }
+
+    const steps = [
+      { id: 'login', title: '1. 登录建档', status: 'done', nav: 'menu' },
+      { id: 'pre', title: '2. 前测/选阶段', status: hasPre ? 'done' : 'active', nav: 'records', subTab: 'assess', stage: 'pre' },
+      { id: 'train', title: '3. 阶段任务+轮数', status: hasTrained ? 'done' : (hasPre ? 'active' : 'pending'), nav: 'training' },
+      { id: 'post', title: '4. 后测复测', status: hasPost ? 'done' : (hasTrained ? 'active' : 'pending'), nav: 'records', subTab: 'assess', stage: 'post' },
+      { id: 'report', title: '5. 数据比对/成长曲线', status: (hasPost || hasTrained) ? 'active' : 'pending', nav: 'records', subTab: 'stats' }
+    ];
+
+    container.innerHTML = '';
+    steps.forEach((step, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `workflow-step step-${step.status}`;
+      const icon = step.status === 'done' ? '✅' : (step.status === 'active' ? '🔵' : '⚪');
+      btn.innerHTML = `<span class="wf-icon">${icon}</span><span class="wf-title">${step.title}</span>`;
+      btn.addEventListener('click', () => {
+        if (step.nav === 'training' && this.trainingEngine && hasPre) {
+          this.trainingEngine.activePhase = recPhase;
+        }
+        this.switchView(step.nav);
+        if (step.nav === 'records' && step.subTab) {
+          this.openRecordsSubTab(step.subTab, step.stage);
+        }
+      });
+      container.appendChild(btn);
+
+      if (idx < steps.length - 1) {
+        const arrow = document.createElement('span');
+        arrow.className = 'workflow-arrow';
+        arrow.textContent = '➔';
+        container.appendChild(arrow);
+      }
+    });
+  }
+
+  openRecordsSubTab(subTab, assessStage = null) {
+    const btnStats = document.getElementById('btnTabRecStats');
+    const btnAssess = document.getElementById('btnTabRecAssess');
+    const subStats = document.getElementById('recSub_stats');
+    const subAssess = document.getElementById('recSub_assess');
+
+    if (subTab === 'assess' && btnAssess && subAssess) {
+      btnAssess.classList.add('active');
+      if (btnStats) btnStats.classList.remove('active');
+      subAssess.style.display = 'block';
+      if (subStats) subStats.style.display = 'none';
+      if (assessStage) {
+        const sel = document.getElementById('assessStageSelect');
+        if (sel) {
+          sel.value = assessStage;
+          if (this.assessmentManager) this.assessmentManager.renderFormValues();
+        }
+      }
+    } else if (btnStats && subStats) {
+      btnStats.classList.add('active');
+      if (btnAssess) btnAssess.classList.remove('active');
+      subStats.style.display = 'block';
+      if (subAssess) subAssess.style.display = 'none';
+    }
+  }
+
   // 主菜单与子视图切换
   switchView(viewName) {
+    if (this.roleMode === 'child' && ['records', 'studio', 'settings'].includes(viewName)) {
+      return;
+    }
+
     this.currentView = viewName;
     const views = {
       menu: document.getElementById('mainMenuView'),
+      training: document.getElementById('trainingView'),
       board: document.getElementById('boardView'),
       records: document.getElementById('recordsView'),
       studio: document.getElementById('studioView'),
@@ -129,10 +313,10 @@ class PECSApplication {
       if (el) el.style.display = (key === viewName) ? 'block' : 'none';
     });
 
-    const backBtn = document.getElementById('btnBackToMenu');
-    if (backBtn) {
-      backBtn.style.display = (viewName === 'menu') ? 'none' : 'inline-flex';
-    }
+    // 同步顶部导航与手机底部TabBar高亮
+    document.querySelectorAll('.nav-pill[data-nav], .tab-item[data-nav]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.nav === viewName);
+    });
 
     if (viewName === 'records') {
       this.refreshStats();
@@ -140,11 +324,15 @@ class PECSApplication {
         this.assessmentManager.renderFormValues();
         this.assessmentManager.renderComparisonChart();
         this.assessmentManager.renderProcessHistory();
+        if (this.assessmentManager.renderGrowthCurve) this.assessmentManager.renderGrowthCurve();
       }
     } else if (viewName === 'studio') {
       this.refreshCardLibraryManager();
     } else if (viewName === 'menu') {
       this.renderStudentSelector();
+      this.renderWorkflowStepper();
+    } else if (viewName === 'training') {
+      if (this.trainingEngine) this.trainingEngine.showSetupView();
     }
   }
 
@@ -234,6 +422,7 @@ class PECSApplication {
 
     CONTEXT_DEFINITIONS.forEach(ctx => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = `context-pill ${this.currentContext === ctx.id ? 'active' : ''}`;
       btn.innerHTML = `<span>${ctx.icon}</span><span>${ctx.name}</span>`;
       btn.addEventListener('click', () => {
@@ -252,6 +441,7 @@ class PECSApplication {
 
     STARTER_CARDS.forEach(st => {
       const chip = document.createElement('button');
+      chip.type = 'button';
       chip.className = `starter-chip ${this.activeStarterId === st.id ? 'active' : ''}`;
       chip.textContent = st.text;
       chip.addEventListener('click', () => {
@@ -273,6 +463,7 @@ class PECSApplication {
 
     CATEGORY_DEFINITIONS.forEach(cat => {
       const btn = document.createElement('button');
+      btn.type = 'button';
       btn.className = `cat-tab-btn ${this.currentCategory === cat.id ? 'active' : ''}`;
       btn.innerHTML = `<span>${cat.icon}</span> <span>${cat.name}</span>`;
       btn.addEventListener('click', () => {
@@ -389,6 +580,7 @@ class PECSApplication {
 
     if (isInSentence && index > 0) {
       const delBtn = document.createElement('button');
+      delBtn.type = 'button';
       delBtn.className = 'btn-remove-card';
       delBtn.innerHTML = '✕';
       delBtn.addEventListener('click', (e) => {
@@ -456,37 +648,36 @@ class PECSApplication {
   }
 
   speakText(text) {
-    if (!this.speechSynthesis || !text) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'zh-CN';
-    utterance.rate = this.settings.rate;
-    utterance.pitch = this.settings.pitch;
-    utterance.volume = this.settings.volume;
-    if (this.settings.voiceName) {
-      const voice = this.availableVoices.find(v => v.name === this.settings.voiceName);
-      if (voice) utterance.voice = voice;
+    if (!text) return;
+    // 优先调用 Android 原生离线 TTS 桥接
+    if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
+      try {
+        window.AndroidTTS.speak(String(text), Number(this.settings.rate) || 0.85);
+        return;
+      } catch (e) {}
     }
-    this.speechSynthesis.speak(utterance);
+
+    if (!this.speechSynthesis) return;
+    try {
+      this.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'zh-CN';
+      utterance.rate = this.settings.rate;
+      utterance.pitch = this.settings.pitch;
+      utterance.volume = this.settings.volume;
+      if (this.settings.voiceName) {
+        const voice = this.availableVoices.find(v => v.name === this.settings.voiceName);
+        if (voice) utterance.voice = voice;
+      }
+      this.speechSynthesis.speak(utterance);
+    } catch (e) {}
   }
 
   speakSentence(logEvent = true) {
-    if (!this.speechSynthesis || this.sentence.length === 0) return;
-
-    this.speechSynthesis.cancel();
+    if (this.sentence.length === 0) return;
+    const sentenceText = this.sentence.map(c => c.text).join(' ');
     const btnSpeak = document.getElementById('btnSpeakSentence');
     if (btnSpeak) btnSpeak.classList.add('speaking');
-
-    const sentenceText = this.sentence.map(c => c.text).join(' ');
-    const utterance = new SpeechSynthesisUtterance(sentenceText);
-    utterance.lang = 'zh-CN';
-    utterance.rate = this.settings.rate;
-    utterance.pitch = this.settings.pitch;
-    utterance.volume = this.settings.volume;
-
-    if (this.settings.voiceName) {
-      const voice = this.availableVoices.find(v => v.name === this.settings.voiceName);
-      if (voice) utterance.voice = voice;
-    }
 
     const board = document.getElementById('sentenceStripBoard');
     const cardsDom = board ? board.querySelectorAll('.pecs-card') : [];
@@ -502,19 +693,36 @@ class PECSApplication {
       if (currentCardIndex >= this.sentence.length) clearInterval(animTimer);
     }, stepMs);
 
-    utterance.onend = () => {
+    const finishAnim = () => {
       clearInterval(animTimer);
       cardsDom.forEach(c => c.classList.remove('highlight-playing'));
       if (btnSpeak) btnSpeak.classList.remove('speaking');
       if (logEvent) this.logCommunicationEvent(true);
     };
 
-    utterance.onerror = () => {
-      clearInterval(animTimer);
-      cardsDom.forEach(c => c.classList.remove('highlight-playing'));
-      if (btnSpeak) btnSpeak.classList.remove('speaking');
-    };
+    if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
+      this.speakText(sentenceText);
+      setTimeout(finishAnim, Math.max(900, this.sentence.length * stepMs));
+      return;
+    }
 
+    if (!this.speechSynthesis) {
+      setTimeout(finishAnim, 800);
+      return;
+    }
+
+    this.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(sentenceText);
+    utterance.lang = 'zh-CN';
+    utterance.rate = this.settings.rate;
+    utterance.pitch = this.settings.pitch;
+    utterance.volume = this.settings.volume;
+    if (this.settings.voiceName) {
+      const voice = this.availableVoices.find(v => v.name === this.settings.voiceName);
+      if (voice) utterance.voice = voice;
+    }
+    utterance.onend = finishAnim;
+    utterance.onerror = finishAnim;
     this.speechSynthesis.speak(utterance);
   }
 
@@ -541,23 +749,21 @@ class PECSApplication {
     this.updateSentenceStrip();
   }
 
-  // 按当前学生记录学习数据
-  logCommunicationEvent(independent = true) {
+  recordExternalCommunicationLog(sentenceText, cardIds, contextLabel, independent = true) {
     const stu = this.getActiveStudent();
     const event = {
-      id: 'log_' + Date.now(),
+      id: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 100),
       studentId: stu.id,
       studentName: stu.name,
       timestamp: Date.now(),
       timeStr: new Date().toLocaleTimeString(),
       dateStr: new Date().toLocaleDateString(),
-      context: this.currentContext,
-      sentenceText: this.sentence.map(c => c.text).join(' '),
-      cardIds: this.sentence.map(c => c.id),
-      cardCount: this.sentence.length,
-      independent: independent
+      context: contextLabel || '训练',
+      sentenceText,
+      cardIds: cardIds || [],
+      cardCount: (cardIds || []).length || 1,
+      independent
     };
-
     this.logs.unshift(event);
     if (this.logs.length > 800) this.logs.pop();
     this.saveLogs();
@@ -565,10 +771,20 @@ class PECSApplication {
     this.renderStudentSelector();
   }
 
+  logCommunicationEvent(independent = true) {
+    this.recordExternalCommunicationLog(
+      this.sentence.map(c => c.text).join(' '),
+      this.sentence.map(c => c.id),
+      this.currentContext,
+      independent
+    );
+  }
+
   refreshStats() {
     const totalCountEl = document.getElementById('statTotalCount');
     const todayCountEl = document.getElementById('statTodayCount');
     const indepRateEl = document.getElementById('statIndependentRate');
+    const p1ProgEl = document.getElementById('statPhase1Progress');
     const topCardsEl = document.getElementById('statTopCards');
     const logsTbody = document.getElementById('logsTableBody');
 
@@ -583,6 +799,9 @@ class PECSApplication {
     totalCountEl.textContent = stuLogs.length;
     todayCountEl.textContent = todayLogs.length;
     if (indepRateEl) indepRateEl.textContent = `${indepRate}%`;
+    if (p1ProgEl && this.trainingEngine) {
+      p1ProgEl.textContent = `${this.trainingEngine.getPhase1Count()}/30`;
+    }
 
     const starterIds = STARTER_CARDS.map(s => s.id);
     const cardFrequencies = {};
@@ -608,7 +827,7 @@ class PECSApplication {
       logsTbody.innerHTML = '';
       const recentLogs = stuLogs.slice(0, 25);
       if (recentLogs.length === 0) {
-        logsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">该生尚无沟通学习记录，前往「开始沟通训练」完成一次组句后自动保存</td></tr>`;
+        logsTbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#94a3b8;padding:18px;">该生尚无沟通记录，前往「PECS六阶段训练」或「自由沟通板」完成一次表达后自动保存</td></tr>`;
       } else {
         recentLogs.forEach(l => {
           const tr = document.createElement('tr');
@@ -628,6 +847,9 @@ class PECSApplication {
     }
 
     this.renderCharts(stuLogs);
+    if (this.assessmentManager && this.assessmentManager.renderGrowthCurve) {
+      this.assessmentManager.renderGrowthCurve();
+    }
   }
 
   renderCharts(stuLogs) {
@@ -672,16 +894,161 @@ class PECSApplication {
   }
 
   bindEvents() {
-    // 主菜单卡片导航
-    document.querySelectorAll('.menu-big-card[data-nav]').forEach(card => {
-      card.addEventListener('click', () => {
-        this.switchView(card.dataset.nav);
+    // 登录/注册切换
+    const btnTabLogin = document.getElementById('btnTabLogin');
+    const btnTabReg = document.getElementById('btnTabRegister');
+    const regGroup = document.getElementById('regNicknameGroup');
+    const btnSubmitAuth = document.getElementById('btnSubmitAuth');
+    const loginErr = document.getElementById('loginErrorMsg');
+
+    if (btnTabLogin && btnTabReg) {
+      btnTabLogin.addEventListener('click', () => {
+        this.authTab = 'login';
+        btnTabLogin.classList.add('active');
+        btnTabReg.classList.remove('active');
+        if (regGroup) regGroup.style.display = 'none';
+        if (btnSubmitAuth) btnSubmitAuth.textContent = '🚀 登录并进入工作流';
+        if (loginErr) loginErr.textContent = '';
+      });
+      btnTabReg.addEventListener('click', () => {
+        this.authTab = 'register';
+        btnTabReg.classList.add('active');
+        btnTabLogin.classList.remove('active');
+        if (regGroup) regGroup.style.display = 'block';
+        if (btnSubmitAuth) btnSubmitAuth.textContent = '✨ 注册家庭账号并建档';
+        if (loginErr) loginErr.textContent = '';
+      });
+    }
+
+    const loginForm = document.getElementById('loginForm');
+    if (loginForm) {
+      loginForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const user = document.getElementById('inputLoginUser').value.trim();
+        const pass = document.getElementById('inputLoginPass').value.trim();
+        const childName = document.getElementById('inputRegChildName').value.trim();
+
+        if (!user || !pass) {
+          if (loginErr) loginErr.textContent = '请输入账号和密码';
+          return;
+        }
+
+        if (this.authTab === 'register') {
+          if (this.accounts.some(a => a.username === user)) {
+            if (loginErr) loginErr.textContent = '该账号已存在，请直接登录';
+            return;
+          }
+          const newAcc = { username: user, password: pass, label: childName ? `${childName}家庭` : user };
+          this.accounts.push(newAcc);
+          localStorage.setItem('pecs_accounts_v1', JSON.stringify(this.accounts));
+          if (childName) {
+            const stu = { id: 'stu_' + Date.now(), name: childName, age: 5 };
+            this.students.unshift(stu);
+            this.activeStudentId = stu.id;
+            this.saveStudents();
+          }
+          this.currentUser = newAcc;
+        } else {
+          const matched = this.accounts.find(a => a.username === user && a.password === pass);
+          if (!matched) {
+            if (loginErr) loginErr.textContent = '账号或密码错误（演示账号：13800000001 / 123456）';
+            return;
+          }
+          this.currentUser = matched;
+        }
+
+        localStorage.setItem('pecs_current_user_v1', JSON.stringify(this.currentUser));
+        this.renderStudentSelector();
+        this.applyAuthAndRoleState();
+      });
+    }
+
+    const btnQuickDemo = document.getElementById('btnQuickDemoLogin');
+    if (btnQuickDemo) {
+      btnQuickDemo.addEventListener('click', () => {
+        this.currentUser = this.accounts[0] || { username: '13800000001', label: '晨晨家庭' };
+        localStorage.setItem('pecs_current_user_v1', JSON.stringify(this.currentUser));
+        this.applyAuthAndRoleState();
+      });
+    }
+
+    const btnLogout = document.getElementById('btnLogout');
+    if (btnLogout) {
+      btnLogout.addEventListener('click', () => {
+        this.currentUser = null;
+        localStorage.removeItem('pecs_current_user_v1');
+        this.applyAuthAndRoleState();
+      });
+    }
+
+    // 家长/儿童双角色切换
+    const btnToggleRole = document.getElementById('btnToggleRole');
+    const gateModal = document.getElementById('parentGateModal');
+    const btnConfirmGate = document.getElementById('btnConfirmParentGate');
+    if (btnToggleRole) {
+      btnToggleRole.addEventListener('click', () => {
+        if (this.roleMode === 'parent') {
+          this.roleMode = 'child';
+          localStorage.setItem('pecs_role_mode_v1', 'child');
+          this.applyRoleMode();
+        } else {
+          const a = Math.floor(Math.random() * 5) + 2;
+          const b = Math.floor(Math.random() * 5) + 1;
+          this.gateAnswer = a + b;
+          const qEl = document.getElementById('parentGateQuestion');
+          const inp = document.getElementById('inputParentGateAnswer');
+          if (qEl) qEl.textContent = `${a} + ${b} = ?`;
+          if (inp) inp.value = '';
+          if (gateModal) gateModal.classList.add('active');
+        }
+      });
+    }
+    if (btnConfirmGate) {
+      btnConfirmGate.addEventListener('click', () => {
+        const val = parseInt(document.getElementById('inputParentGateAnswer').value, 10);
+        if (val === this.gateAnswer) {
+          this.roleMode = 'parent';
+          localStorage.setItem('pecs_role_mode_v1', 'parent');
+          if (gateModal) gateModal.classList.remove('active');
+          this.applyRoleMode();
+        } else {
+          alert('答案不对哦，请重新输入');
+        }
+      });
+    }
+
+    // 统一导航点击（主菜单卡片 + 顶部导航 + 手机底部TabBar）
+    document.querySelectorAll('.menu-big-card[data-nav], .nav-pill[data-nav], .tab-item[data-nav]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.switchView(btn.dataset.nav);
       });
     });
 
-    // 返回主菜单
-    const backBtn = document.getElementById('btnBackToMenu');
-    if (backBtn) backBtn.addEventListener('click', () => this.switchView('menu'));
+    // 训练结算弹窗快捷跳转
+    const btnGoPost = document.getElementById('btnSummaryGoPost');
+    if (btnGoPost) {
+      btnGoPost.addEventListener('click', () => {
+        document.getElementById('trainingSummaryModal').classList.remove('active');
+        if (this.roleMode === 'child') {
+          alert('当前为儿童模式，请先切回家长模式查看评估量表');
+          return;
+        }
+        this.switchView('records');
+        this.openRecordsSubTab('assess', 'post');
+      });
+    }
+    const btnGoReport = document.getElementById('btnSummaryGoReport');
+    if (btnGoReport) {
+      btnGoReport.addEventListener('click', () => {
+        document.getElementById('trainingSummaryModal').classList.remove('active');
+        if (this.roleMode === 'child') {
+          alert('当前为儿童模式，请先切回家长模式查看成长曲线');
+          return;
+        }
+        this.switchView('records');
+        this.openRecordsSubTab('stats');
+      });
+    }
 
     // 切换学生档案
     const stuSel = document.getElementById('studentSelect');
@@ -690,8 +1057,10 @@ class PECSApplication {
         this.activeStudentId = e.target.value;
         this.saveStudents();
         this.renderStudentSelector();
+        this.renderWorkflowStepper();
         this.refreshStats();
         this.refreshRecommendations();
+        if (this.trainingEngine) this.trainingEngine.renderPhaseSelector();
         if (this.assessmentManager) {
           this.assessmentManager.renderFormValues();
           this.assessmentManager.renderComparisonChart();
@@ -700,7 +1069,7 @@ class PECSApplication {
       });
     }
 
-    // 新增学生弹窗
+    // 新增孩子弹窗
     const btnOpenAddStu = document.getElementById('btnOpenAddStudent');
     const addStuModal = document.getElementById('addStudentModal');
     const btnConfirmAddStu = document.getElementById('btnConfirmAddStudent');
@@ -714,12 +1083,13 @@ class PECSApplication {
       btnConfirmAddStu.addEventListener('click', () => {
         const name = document.getElementById('inputNewStudentName').value.trim();
         const age = parseInt(document.getElementById('inputNewStudentAge').value, 10) || 5;
-        if (!name) return alert('请输入学生姓名');
+        if (!name) return alert('请输入孩子姓名');
         const newStu = { id: 'stu_' + Date.now(), name, age };
         this.students.push(newStu);
         this.activeStudentId = newStu.id;
         this.saveStudents();
         this.renderStudentSelector();
+        this.renderWorkflowStepper();
         this.refreshStats();
         addStuModal.classList.remove('active');
       });
@@ -728,21 +1098,9 @@ class PECSApplication {
     // 记录与评估子页切换
     const btnRecStats = document.getElementById('btnTabRecStats');
     const btnRecAssess = document.getElementById('btnTabRecAssess');
-    const subStats = document.getElementById('recSub_stats');
-    const subAssess = document.getElementById('recSub_assess');
     if (btnRecStats && btnRecAssess) {
-      btnRecStats.addEventListener('click', () => {
-        btnRecStats.classList.add('active');
-        btnRecAssess.classList.remove('active');
-        subStats.style.display = 'block';
-        subAssess.style.display = 'none';
-      });
-      btnRecAssess.addEventListener('click', () => {
-        btnRecAssess.classList.add('active');
-        btnRecStats.classList.remove('active');
-        subAssess.style.display = 'block';
-        subStats.style.display = 'none';
-      });
+      btnRecStats.addEventListener('click', () => this.openRecordsSubTab('stats'));
+      btnRecAssess.addEventListener('click', () => this.openRecordsSubTab('assess'));
     }
 
     // 制卡与词库子页切换
@@ -916,7 +1274,7 @@ class PECSApplication {
           btnToggleRecord.textContent = '⏹️ 停止录音';
           if (recordStatusText) recordStatusText.textContent = '🔴 正在录音中...';
         } catch (err) {
-          alert('无法访问麦克风，请检查浏览器权限或直接使用离线TTS');
+          alert('无法访问麦克风，请检查权限或直接使用离线TTS');
         }
       });
     }
@@ -968,7 +1326,7 @@ class PECSApplication {
           customImg: currentImageDataUrl || '',
           customAudio: this.currentRecordedAudio || '',
           hidden: false,
-          icon: currentImageDataUrl ? '' : `<svg viewBox="0 0 64 64" fill="none" stroke="${fz.border}" stroke-width="3"><circle cx="32" cy="32" r="22"/><text x="32" y="39" font-size="22" font-weight="bold" fill="${fz.border}" text-anchor="middle">${text.charAt(0)}</text></svg>`
+          icon: currentImageDataUrl ? '' : `<svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="22" fill="${fz.bg}" stroke="${fz.border}" stroke-width="3"/><text x="32" y="40" font-size="22" font-weight="bold" fill="${fz.border}" text-anchor="middle">${text.charAt(0)}</text></svg>`
         };
 
         this.cards.unshift(newCard);
@@ -1010,10 +1368,10 @@ class PECSApplication {
           <span class="recommend-tag">${card.category}</span>
         </div>
         <div style="display:flex; align-items:center; gap:8px;">
-          <button class="btn-action-ghost btn-toggle-vis" style="padding:4px 10px; font-size:12px; ${card.hidden ? 'opacity:0.6;' : 'background:#DCFCE7;color:#15803D;border-color:#86EFAC;'}">
+          <button type="button" class="btn-action-ghost btn-toggle-vis" style="padding:4px 10px; font-size:12px; ${card.hidden ? 'opacity:0.6;' : 'background:#DCFCE7;color:#15803D;border-color:#86EFAC;'}">
             ${card.hidden ? '已隐藏' : '显示中'}
           </button>
-          ${card.id.startsWith('custom_') ? `<button class="btn-action-ghost btn-del-custom" style="padding:4px 10px; font-size:12px; color:#ef4444; border-color:#fca5a5;">删除</button>` : ''}
+          ${card.id.startsWith('custom_') ? `<button type="button" class="btn-action-ghost btn-del-custom" style="padding:4px 10px; font-size:12px; color:#ef4444; border-color:#fca5a5;">删除</button>` : ''}
         </div>
       `;
 
@@ -1094,7 +1452,7 @@ class PECSApplication {
     const btnExport = document.getElementById('btnExportPack');
     if (btnExport) {
       btnExport.addEventListener('click', () => {
-        const bundle = { version: '2.0', appName: '声动星河电子PECS', exportedAt: new Date().toISOString(), students: this.students, cards: this.cards, logs: this.logs };
+        const bundle = { version: '3.0', appName: '声动星河电子PECS', exportedAt: new Date().toISOString(), students: this.students, cards: this.cards, logs: this.logs };
         const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
