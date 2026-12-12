@@ -28,7 +28,8 @@ class PECSApplication {
       volume: 1.0,
       voiceName: '',
       gridDensity: 'standard',
-      autoTimeContext: true
+      autoTimeContext: true,
+      enableFx: true
     };
 
     this.speechSynthesis = window.speechSynthesis;
@@ -36,6 +37,14 @@ class PECSApplication {
     this.mediaRecorder = null;
     this.recordedChunks = [];
     this.currentRecordedAudio = '';
+
+    // 自动复述实时声控与内容核验状态
+    this.ttsCallbacks = new Map();
+    this.repeatListeningActive = false;
+    this.repeatPraised = false;
+    this.repeatRetryCount = 0;
+    this.lastRepeatCards = [];
+    this.browserSpeechRec = null;
 
     this.init();
   }
@@ -62,6 +71,7 @@ class PECSApplication {
     }
 
     this.bindEvents();
+    this.initNativeVoiceBridge();
     this.refreshStats();
     this.applyAuthAndRoleState();
 
@@ -93,7 +103,23 @@ class PECSApplication {
 
       const storedCards = localStorage.getItem('pecs_custom_cards_v2');
       if (storedCards) {
-        this.cards = JSON.parse(storedCards);
+        const parsedCards = JSON.parse(storedCards);
+        const defaultMap = new Map(DEFAULT_CARDS.map(c => [c.id, c]));
+        // 自动同步最新版 3D 卡通内置图标与配色，同时保留用户隐藏状态与自制卡
+        this.cards = parsedCards.map(c => {
+          const def = defaultMap.get(c.id);
+          if (def) {
+            return { ...def, hidden: !!c.hidden, customImg: c.customImg || '', customAudio: c.customAudio || '' };
+          }
+          return c;
+        });
+        // 补充新增的内置卡（如新起始卡）
+        DEFAULT_CARDS.forEach(def => {
+          if (!this.cards.some(c => c.id === def.id)) {
+            this.cards.push({ ...def });
+          }
+        });
+        this.saveCards();
       } else {
         this.cards = [...DEFAULT_CARDS];
         this.saveCards();
@@ -118,6 +144,9 @@ class PECSApplication {
       const storedSettings = localStorage.getItem('pecs_settings');
       if (storedSettings) {
         this.settings = { ...this.settings, ...JSON.parse(storedSettings) };
+      }
+      if (window.PECSFX) {
+        window.PECSFX.enabled = this.settings.enableFx !== false;
       }
     } catch (e) {
       console.error('加载本地存储失败，回退默认配置', e);
@@ -310,7 +339,16 @@ class PECSApplication {
     };
 
     Object.entries(views).forEach(([key, el]) => {
-      if (el) el.style.display = (key === viewName) ? 'block' : 'none';
+      if (el) {
+        el.classList.remove('view-animate-in');
+        if (key === viewName) {
+          el.style.display = 'block';
+          void el.offsetWidth;
+          el.classList.add('view-animate-in');
+        } else {
+          el.style.display = 'none';
+        }
+      }
     });
 
     // 同步顶部导航与手机底部TabBar高亮
@@ -525,7 +563,12 @@ class PECSApplication {
 
     const recs = this.getRecommendedCards();
     container.innerHTML = '';
-    recs.forEach(card => container.appendChild(this.createCardElement(card, false)));
+    recs.forEach((card, idx) => {
+      const el = this.createCardElement(card, false);
+      el.classList.add('card-pop-in');
+      el.style.setProperty('--stagger-idx', idx);
+      container.appendChild(el);
+    });
   }
 
   refreshCardsView() {
@@ -539,7 +582,12 @@ class PECSApplication {
       filtered = filtered.filter(c => c.category === this.currentCategory);
     }
 
-    filtered.forEach(card => grid.appendChild(this.createCardElement(card, false)));
+    filtered.forEach((card, idx) => {
+      const el = this.createCardElement(card, false);
+      el.classList.add('card-pop-in');
+      el.style.setProperty('--stagger-idx', Math.min(idx, 16));
+      grid.appendChild(el);
+    });
   }
 
   createCardElement(card, isInSentence = false, index = -1) {
@@ -569,7 +617,14 @@ class PECSApplication {
       img.alt = card.text;
       imgWrap.appendChild(img);
     } else if (card.icon) {
-      imgWrap.innerHTML = card.icon;
+      if (String(card.icon).trim().startsWith('<svg')) {
+        imgWrap.innerHTML = card.icon;
+      } else {
+        const span = document.createElement('span');
+        span.className = 'card-emoji-icon';
+        span.textContent = card.icon;
+        imgWrap.appendChild(span);
+      }
     }
     div.appendChild(imgWrap);
 
@@ -599,8 +654,17 @@ class PECSApplication {
 
     div.addEventListener('click', () => {
       if (!isInSentence) {
-        this.addToSentence(card);
+        if (window.PECSFX) window.PECSFX.playTone('pop');
         this.speakSingleCard(card);
+        const stripBoard = document.getElementById('sentenceStripBoard');
+        if (window.PECSFX && stripBoard) {
+          window.PECSFX.flyCard(div, stripBoard, () => {
+            this.addToSentence(card);
+            if (window.PECSFX) window.PECSFX.playTone('snap');
+          });
+        } else {
+          this.addToSentence(card);
+        }
       }
     });
 
@@ -625,7 +689,11 @@ class PECSApplication {
     board.innerHTML = '';
 
     this.sentence.forEach((card, index) => {
-      board.appendChild(this.createCardElement(card, true, index));
+      const cardEl = this.createCardElement(card, true, index);
+      if (index === this.sentence.length - 1 && index > 0) {
+        cardEl.classList.add('strip-slot-snap');
+      }
+      board.appendChild(cardEl);
     });
 
     if (this.sentence.length <= 1) {
@@ -647,17 +715,42 @@ class PECSApplication {
     this.speakText(card.text);
   }
 
-  speakText(text) {
-    if (!text) return;
-    // 优先调用 Android 原生离线 TTS 桥接
+  speakText(text, onDone = null) {
+    if (!text) {
+      if (onDone) onDone();
+      return;
+    }
+
+    // 优先调用 Android 原生离线 TTS 桥接（支持精确播报完成回调）
     if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
       try {
-        window.AndroidTTS.speak(String(text), Number(this.settings.rate) || 0.85);
+        const uid = 'tts_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+        if (onDone) {
+          const fallbackTimer = setTimeout(() => {
+            const cb = this.ttsCallbacks.get(uid);
+            if (cb) {
+              this.ttsCallbacks.delete(uid);
+              cb();
+            }
+          }, Math.max(1800, text.length * 420));
+          this.ttsCallbacks.set(uid, () => {
+            clearTimeout(fallbackTimer);
+            onDone();
+          });
+        }
+        if (typeof window.AndroidTTS.speakWithId === 'function') {
+          window.AndroidTTS.speakWithId(String(text), Number(this.settings.rate) || 0.85, uid);
+        } else {
+          window.AndroidTTS.speak(String(text), Number(this.settings.rate) || 0.85);
+        }
         return;
       } catch (e) {}
     }
 
-    if (!this.speechSynthesis) return;
+    if (!this.speechSynthesis) {
+      if (onDone) setTimeout(onDone, Math.max(800, text.length * 260));
+      return;
+    }
     try {
       this.speechSynthesis.cancel();
       const utterance = new SpeechSynthesisUtterance(text);
@@ -669,8 +762,20 @@ class PECSApplication {
         const voice = this.availableVoices.find(v => v.name === this.settings.voiceName);
         if (voice) utterance.voice = voice;
       }
+      if (onDone) {
+        let called = false;
+        const doneOnce = () => {
+          if (called) return;
+          called = true;
+          onDone();
+        };
+        utterance.onend = doneOnce;
+        utterance.onerror = doneOnce;
+      }
       this.speechSynthesis.speak(utterance);
-    } catch (e) {}
+    } catch (e) {
+      if (onDone) onDone();
+    }
   }
 
   speakSentence(logEvent = true) {
@@ -697,7 +802,12 @@ class PECSApplication {
       clearInterval(animTimer);
       cardsDom.forEach(c => c.classList.remove('highlight-playing'));
       if (btnSpeak) btnSpeak.classList.remove('speaking');
-      if (logEvent) this.logCommunicationEvent(true);
+      if (logEvent) {
+        this.logCommunicationEvent(true);
+        if (this.currentView === 'board' && this.sentence.length > 1) {
+          this.openRepeatFollowModal(sentenceText, [...this.sentence]);
+        }
+      }
     };
 
     if (window.AndroidTTS && typeof window.AndroidTTS.speak === 'function') {
@@ -724,6 +834,354 @@ class PECSApplication {
     utterance.onend = finishAnim;
     utterance.onerror = finishAnim;
     this.speechSynthesis.speak(utterance);
+  }
+
+  initNativeVoiceBridge() {
+    window.onAndroidTTSDone = (uid) => {
+      const cb = this.ttsCallbacks.get(uid);
+      if (cb) {
+        this.ttsCallbacks.delete(uid);
+        cb();
+      }
+    };
+
+    window.onAndroidVoiceLevel = (level) => {
+      this.updateRepeatVoiceWave(level);
+    };
+
+    window.onAndroidSpeechPartial = (text) => {
+      if (!this.repeatListeningActive || this.repeatPraised) return;
+      const micStatus = document.getElementById('repeatMicStatus');
+      if (micStatus && text) {
+        micStatus.textContent = `🎙️ 正在识别：「${text}」`;
+      }
+    };
+
+    window.onAndroidSpeechResult = (jsonStr) => {
+      this.repeatListeningActive = false;
+      this.setRepeatWaveVisible(false);
+      if (this.repeatPraised) return;
+      const modal = document.getElementById('repeatFollowModal');
+      if (!modal || !modal.classList.contains('active')) return;
+
+      let candidates = [];
+      try {
+        const parsed = JSON.parse(jsonStr);
+        if (Array.isArray(parsed)) candidates = parsed;
+      } catch (e) {
+        if (typeof jsonStr === 'string' && jsonStr.trim()) candidates = [jsonStr.trim()];
+      }
+      this.evaluateRepeatTranscript(candidates);
+    };
+
+    window.onAndroidSpeechError = (code) => {
+      this.repeatListeningActive = false;
+      this.setRepeatWaveVisible(false);
+      if (this.repeatPraised) return;
+      const micStatus = document.getElementById('repeatMicStatus');
+      if (!micStatus) return;
+
+      if (code === 'loading') {
+        micStatus.textContent = '⏳ 首次启动正在准备离线中文语音模型，请稍候 2 秒自动开始...';
+      } else if (code === 'unavailable') {
+        micStatus.textContent = '离线语音模型初始化失败，孩子复述后请点「🌟 手动确认夸奖」';
+      } else if (code === 'denied') {
+        micStatus.textContent = '未获得麦克风权限，请直接点击「🌟 手动确认夸奖」～';
+      } else if (code === 'network') {
+        micStatus.textContent = '语音识别需要网络或离线中文语音包，也可直接点「🌟 手动确认夸奖」';
+      } else {
+        micStatus.textContent = '没听清楚刚才的话，点击「🎙️ 重新聆听」再说一遍吧！';
+      }
+    };
+  }
+
+  setRepeatWaveVisible(visible) {
+    const wave = document.getElementById('repeatVoiceWave');
+    if (wave) wave.style.display = visible ? 'flex' : 'none';
+  }
+
+  updateRepeatVoiceWave(level) {
+    const wave = document.getElementById('repeatVoiceWave');
+    if (!wave) return;
+    const bars = wave.querySelectorAll('span');
+    const multipliers = [0.55, 0.85, 1.0, 0.82, 0.52];
+    const safeLvl = Math.max(4, Math.min(100, Number(level) || 0));
+    bars.forEach((bar, i) => {
+      const h = Math.round(8 + (safeLvl / 100) * 30 * multipliers[i]);
+      bar.style.height = `${h}px`;
+    });
+  }
+
+  normalizeSpeechText(text) {
+    return String(text || '')
+      .replace(/[\s，。！？、,.!?~～"“”'‘’]/g, '')
+      .trim();
+  }
+
+  stripPinyinTones(py) {
+    return String(py || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, '');
+  }
+
+  matchesWordOrPinyin(heardClean, targetWord) {
+    if (!heardClean || !targetWord) return false;
+    if (heardClean.includes(targetWord)) return true;
+    if (typeof autoGeneratePinyin === 'function') {
+      const heardPy = this.stripPinyinTones(autoGeneratePinyin(heardClean));
+      const targetPy = this.stripPinyinTones(autoGeneratePinyin(targetWord));
+      if (targetPy && heardPy && heardPy.includes(targetPy)) return true;
+    }
+    return false;
+  }
+
+  evaluateRepeatTranscript(candidates) {
+    const modal = document.getElementById('repeatFollowModal');
+    const micStatus = document.getElementById('repeatMicStatus');
+    if (!modal || !modal.classList.contains('active') || this.repeatPraised) return;
+
+    const cleanCandidates = (candidates || []).map(c => this.normalizeSpeechText(c)).filter(Boolean);
+    if (cleanCandidates.length === 0) {
+      if (micStatus) micStatus.textContent = '没听清楚刚才的话，点击「🎙️ 重新聆听」再说一遍吧！';
+      return;
+    }
+
+    const targetFull = this.normalizeSpeechText(this.lastRepeatSentence);
+    const coreWords = (this.lastRepeatCards && this.lastRepeatCards.length > 1)
+      ? this.lastRepeatCards.slice(1).map(c => this.normalizeSpeechText(c.text)).filter(Boolean)
+      : [targetFull];
+
+    let matchedCandidate = null;
+    for (const cand of cleanCandidates) {
+      if (cand.includes(targetFull)) {
+        matchedCandidate = cand;
+        break;
+      }
+      const allCoreMatched = coreWords.every(w => this.matchesWordOrPinyin(cand, w));
+      if (!allCoreMatched) continue;
+
+      // 计算目标字命中比例，防止只说完全无关长句碰巧包含单字
+      const targetChars = Array.from(targetFull);
+      let hit = 0;
+      targetChars.forEach(ch => {
+        if (this.matchesWordOrPinyin(cand, ch)) hit++;
+      });
+      const ratio = targetChars.length > 0 ? hit / targetChars.length : 0;
+      if (ratio >= 0.5) {
+        matchedCandidate = cand;
+        break;
+      }
+    }
+
+    if (matchedCandidate) {
+      if (micStatus) micStatus.textContent = `✅ 识别到你说：「${matchedCandidate}」，复述正确！`;
+      this.celebrateRepeatSuccess();
+      return;
+    }
+
+    // 复述未通过：温和纠错并重新示范引导重试
+    const bestHeard = cleanCandidates[0];
+    if (window.PECSFX) window.PECSFX.playTone('gentle');
+    if (micStatus) {
+      micStatus.textContent = `👂 听到你说：「${bestHeard}」，再跟着说一遍【${this.lastRepeatSentence}】吧！`;
+    }
+
+    if (this.repeatRetryCount < 2) {
+      this.repeatRetryCount++;
+      setTimeout(() => {
+        if (!modal.classList.contains('active') || this.repeatPraised) return;
+        this.speakText(`再跟我说一遍，${this.lastRepeatSentence}`, () => {
+          if (modal.classList.contains('active') && !this.repeatPraised) {
+            this.startAutoVoiceListening();
+          }
+        });
+      }, 450);
+    }
+  }
+
+  openRepeatFollowModal(sentenceText, cardsSnapshot) {
+    const modal = document.getElementById('repeatFollowModal');
+    const promptArea = document.getElementById('repeatPromptArea');
+    const praiseBox = document.getElementById('repeatPraiseBox');
+    const preview = document.getElementById('repeatCardsPreview');
+    const textEl = document.getElementById('repeatSentenceText');
+    const micStatus = document.getElementById('repeatMicStatus');
+    const avatarEl = document.getElementById('repeatPartnerAvatar');
+    if (!modal || !promptArea || !praiseBox) return;
+
+    this.stopAutoVoiceListening();
+    this.repeatPraised = false;
+    this.repeatRetryCount = 0;
+    this.lastRepeatSentence = sentenceText;
+    this.lastRepeatCards = cardsSnapshot || [];
+    promptArea.style.display = 'block';
+    praiseBox.style.display = 'none';
+    this.setRepeatWaveVisible(false);
+    if (micStatus) micStatus.textContent = '🔊 正在提示跟读，播报结束后将自动开始聆听...';
+    if (avatarEl && typeof VIRTUAL_PARTNERS !== 'undefined' && VIRTUAL_PARTNERS.star) {
+      avatarEl.innerHTML = VIRTUAL_PARTNERS.star.renderSVG('reaching');
+    }
+
+    if (preview) {
+      preview.innerHTML = '';
+      this.lastRepeatCards.forEach(card => {
+        const cEl = this.createCardElement(card, false);
+        cEl.style.pointerEvents = 'none';
+        preview.appendChild(cEl);
+      });
+    }
+    if (textEl) textEl.textContent = sentenceText;
+
+    modal.classList.add('active');
+    setTimeout(() => {
+      if (!modal.classList.contains('active')) return;
+      this.speakText(`请跟着我说，${sentenceText}`, () => {
+        if (modal.classList.contains('active') && !this.repeatPraised) {
+          this.startAutoVoiceListening();
+        }
+      });
+    }, 180);
+  }
+
+  celebrateRepeatSuccess() {
+    if (this.repeatPraised) return;
+    this.repeatPraised = true;
+    this.stopAutoVoiceListening();
+
+    const modal = document.getElementById('repeatFollowModal');
+    const promptArea = document.getElementById('repeatPromptArea');
+    const praiseBox = document.getElementById('repeatPraiseBox');
+    const praiseText = document.getElementById('repeatPraiseText');
+    if (!modal || !promptArea || !praiseBox) return;
+
+    const praises = [
+      '你复述得真棒，说得太清楚啦！',
+      '太厉害啦，勇敢地说出来了！',
+      '哇，声音真好听，给你一个大大的赞！'
+    ];
+    const msg = praises[Math.floor(Math.random() * praises.length)];
+    if (praiseText) praiseText.textContent = msg;
+
+    promptArea.style.display = 'none';
+    praiseBox.style.display = 'block';
+
+    // 标记最近一条沟通记录为已复述
+    if (this.logs && this.logs.length > 0) {
+      this.logs[0].repeated = true;
+      this.saveLogs();
+      this.refreshStats();
+    }
+
+    if (window.PECSFX) {
+      window.PECSFX.playTone('success');
+      window.PECSFX.launchConfetti(28);
+    }
+    this.speakText(msg);
+
+    setTimeout(() => {
+      modal.classList.remove('active');
+    }, 1900);
+  }
+
+  startAutoVoiceListening() {
+    const modal = document.getElementById('repeatFollowModal');
+    const micStatus = document.getElementById('repeatMicStatus');
+    if (!modal || !modal.classList.contains('active') || this.repeatPraised) return;
+
+    this.stopAutoVoiceListening();
+    this.repeatListeningActive = true;
+    this.setRepeatWaveVisible(true);
+    if (micStatus) micStatus.textContent = '🎙️ 正在自动聆听识别，请大声复述刚才的句子...';
+
+    // Android APK 走原生 SpeechRecognizer 内容识别
+    if (window.AndroidVoice && typeof window.AndroidVoice.startListening === 'function') {
+      try {
+        window.AndroidVoice.startListening();
+        return;
+      } catch (e) {}
+    }
+
+    // 浏览器端走 SpeechRecognition 内容识别
+    this.startBrowserSpeechRecognition();
+  }
+
+  startBrowserSpeechRecognition() {
+    const micStatus = document.getElementById('repeatMicStatus');
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      this.repeatListeningActive = false;
+      this.setRepeatWaveVisible(false);
+      if (micStatus) {
+        micStatus.textContent = '当前浏览器不支持语音识别，无法自动核验内容，孩子复述后请点「🌟 手动确认夸奖」';
+      }
+      return;
+    }
+
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'zh-CN';
+      rec.interimResults = true;
+      rec.maxAlternatives = 5;
+      this.browserSpeechRec = rec;
+
+      rec.onresult = (event) => {
+        const res = event.results[event.results.length - 1];
+        if (!res) return;
+        if (!res.isFinal) {
+          const partial = res[0] ? res[0].transcript : '';
+          if (micStatus && partial) micStatus.textContent = `🎙️ 正在识别：「${partial}」`;
+          return;
+        }
+        const candidates = [];
+        for (let i = 0; i < res.length; i++) {
+          if (res[i] && res[i].transcript) candidates.push(res[i].transcript);
+        }
+        this.repeatListeningActive = false;
+        this.setRepeatWaveVisible(false);
+        this.evaluateRepeatTranscript(candidates);
+      };
+
+      rec.onerror = () => {
+        this.repeatListeningActive = false;
+        this.setRepeatWaveVisible(false);
+        if (micStatus && !this.repeatPraised) {
+          micStatus.textContent = '未识别到有效语音，点击「🎙️ 重新聆听」再试或点「手动确认夸奖」';
+        }
+      };
+
+      rec.onend = () => {
+        if (this.repeatListeningActive) {
+          this.repeatListeningActive = false;
+          this.setRepeatWaveVisible(false);
+        }
+      };
+
+      rec.start();
+    } catch (e) {
+      this.stopAutoVoiceListening();
+      if (micStatus && !this.repeatPraised) {
+        micStatus.textContent = '未能开启语音识别，请直接点击「🌟 手动确认夸奖」～';
+      }
+    }
+  }
+
+  stopAutoVoiceListening() {
+    this.repeatListeningActive = false;
+    this.setRepeatWaveVisible(false);
+
+    if (window.AndroidVoice && typeof window.AndroidVoice.stopListening === 'function') {
+      try {
+        window.AndroidVoice.stopListening();
+      } catch (e) {}
+    }
+
+    if (this.browserSpeechRec) {
+      try {
+        this.browserSpeechRec.abort();
+      } catch (e) {}
+      this.browserSpeechRec = null;
+    }
   }
 
   openExchangeShowcase() {
@@ -834,12 +1292,15 @@ class PECSApplication {
           const modeBadge = l.independent !== false
             ? `<span style="color:#15803D;background:#DCFCE7;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;">自主表达</span>`
             : `<span style="color:#B45309;background:#FEF3C7;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;">辅助引导</span>`;
+          const repeatBadge = l.repeated
+            ? ` <span style="color:#0369A1;background:#E0F2FE;padding:2px 6px;border-radius:6px;font-size:11px;font-weight:700;">🗣️ 已复述</span>`
+            : '';
           tr.innerHTML = `
             <td>${l.dateStr} ${l.timeStr}</td>
             <td><strong>${l.studentName || this.getActiveStudent().name}</strong></td>
             <td><strong style="color:#0284c7;">${l.sentenceText}</strong></td>
             <td><span class="recommend-tag">${l.context}</span></td>
-            <td>${modeBadge}</td>
+            <td>${modeBadge}${repeatBadge}</td>
           `;
           logsTbody.appendChild(tr);
         });
@@ -1149,6 +1610,35 @@ class PECSApplication {
     const btnExchange = document.getElementById('btnExchangeShow');
     if (btnExchange) btnExchange.addEventListener('click', () => this.openExchangeShowcase());
 
+    // 自由沟通板朗读后复述夸奖事件
+    const btnRepPraise = document.getElementById('btnRepeatDonePraise');
+    if (btnRepPraise) btnRepPraise.addEventListener('click', () => this.celebrateRepeatSuccess());
+
+    const btnRepAgain = document.getElementById('btnRepeatListenAgain');
+    if (btnRepAgain) btnRepAgain.addEventListener('click', () => {
+      if (this.lastRepeatSentence) {
+        this.speakText(this.lastRepeatSentence, () => {
+          const modal = document.getElementById('repeatFollowModal');
+          if (modal && modal.classList.contains('active') && !this.repeatPraised) {
+            this.startAutoVoiceListening();
+          }
+        });
+      }
+    });
+
+    const btnRepSpeech = document.getElementById('btnRepeatSpeechCheck');
+    if (btnRepSpeech) btnRepSpeech.addEventListener('click', () => this.startAutoVoiceListening());
+
+    const btnSkipRep = document.getElementById('btnSkipRepeat');
+    if (btnSkipRep) btnSkipRep.addEventListener('click', () => {
+      this.stopAutoVoiceListening();
+      const m = document.getElementById('repeatFollowModal');
+      if (m) m.classList.remove('active');
+    });
+
+    const btnSkipRepTop = document.getElementById('btnSkipRepeatTop');
+    if (btnSkipRepTop) btnSkipRepTop.addEventListener('click', () => this.stopAutoVoiceListening());
+
     const btnExchangeSpeak = document.getElementById('btnExchangeSpeak');
     if (btnExchangeSpeak) btnExchangeSpeak.addEventListener('click', () => this.speakSentence(false));
 
@@ -1425,6 +1915,16 @@ class PECSApplication {
     if (voiceSelect) {
       voiceSelect.addEventListener('change', (e) => {
         this.settings.voiceName = e.target.value;
+        this.saveSettings();
+      });
+    }
+
+    const fxToggle = document.getElementById('settingEnableFx');
+    if (fxToggle) {
+      fxToggle.checked = this.settings.enableFx !== false;
+      fxToggle.addEventListener('change', (e) => {
+        this.settings.enableFx = e.target.checked;
+        if (window.PECSFX) window.PECSFX.enabled = this.settings.enableFx;
         this.saveSettings();
       });
     }

@@ -2109,3 +2109,393 @@ body.role-is-child .parent-only {
   .partner-bubble-wrap { justify-content: center; }
   .role-switch-pill { padding: 6px 10px; font-size: 12px; }
 }
+
+
+/* ========================================================
+   V3.1 儿童向动画特效与页面转场体系 (FX & Animations)
+   ======================================================== */
+
+/* 页面切换进场动画 */
+@keyframes viewEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.view-animate-in {
+  animation: viewEnter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 训练轮次切换舞台进场 */
+@keyframes stageRoundEnter {
+  0% {
+    opacity: 0;
+    transform: translateX(18px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+.stage-round-enter {
+  animation: stageRoundEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 卡片错落波浪弹入 */
+@keyframes cardPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.88);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.card-pop-in {
+  animation: cardPopIn 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  animation-delay: calc(var(--stagger-idx, 0) * 26ms);
+}
+
+/* 卡片 Q 弹按压与图标占比优化（对标参考图） */
+.pecs-card {
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+.pecs-card:active {
+  transform: scale(0.92);
+}
+
+.card-img-wrap {
+  width: 68px;
+  height: 68px;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pecs-card:hover .card-img-wrap {
+  transform: scale(1.08) translateY(-2px);
+}
+
+/* 句子条贴合弹跳与目标高亮 */
+@keyframes stripSlotSnap {
+  0% { transform: scale(0.75); }
+  65% { transform: scale(1.1); }
+  100% { transform: scale(1); }
+}
+
+.strip-slot-snap {
+  animation: stripSlotSnap 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes fxTargetBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.035); box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.22); }
+  100% { transform: scale(1); }
+}
+
+.fx-target-bounce {
+  animation: fxTargetBounce 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 朗读逐卡高亮呼吸放大 */
+@keyframes speakingPulse {
+  0%, 100% { transform: scale(1.1) translateY(-4px); box-shadow: 0 10px 22px rgba(2, 132, 199, 0.3); }
+  50% { transform: scale(1.16) translateY(-7px); box-shadow: 0 14px 28px rgba(16, 185, 129, 0.35); }
+}
+
+.pecs-card.highlight-playing,
+.velcro-slot.highlight-playing {
+  animation: speakingPulse 0.55s ease-in-out infinite;
+  border-color: #0284C7 !important;
+  z-index: 5;
+}
+
+/* 卡通伙伴微呼吸浮动与开心跳跃 */
+@keyframes partnerFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+.partner-svg {
+  animation: partnerFloat 3.2s ease-in-out infinite;
+}
+
+@keyframes partnerJump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-14px) scale(1.08); }
+  65% { transform: translateY(2px) scale(0.96); }
+}
+
+.partner-stage.fx-partner-jump .partner-svg {
+  animation: partnerJump 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes bubblePop {
+  0% { opacity: 0; transform: scale(0.88) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.partner-speech-bubble {
+  animation: bubblePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* 星星微粒绽放 */
+@keyframes fxSparkleFly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.5) rotate(0deg);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--fx-dx, 0px)), calc(-50% + var(--fx-dy, -30px))) scale(1.25) rotate(120deg);
+  }
+}
+
+.fx-sparkle-particle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 10000;
+  font-weight: 900;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.12);
+  animation: fxSparkleFly 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* 波纹扩散光环 */
+@keyframes fxRippleExpand {
+  0% {
+    width: 24px;
+    height: 24px;
+    opacity: 0.75;
+  }
+  100% {
+    width: 140px;
+    height: 140px;
+    opacity: 0;
+  }
+}
+
+.fx-ripple-ring {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 4px solid #38BDF8;
+  pointer-events: none;
+  z-index: 9998;
+  animation: fxRippleExpand 0.62s ease-out forwards;
+}
+
+/* 庆祝彩色纸屑层 */
+.fx-confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 10001;
+}
+
+@keyframes fxConfettiFall {
+  0% {
+    opacity: 1;
+    transform: translateY(-20px) rotate(var(--fx-rot, 0deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(105vh) rotate(calc(var(--fx-rot, 0deg) + 360deg));
+  }
+}
+
+.fx-confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 10px;
+  height: 14px;
+  border-radius: 3px;
+  animation: fxConfettiFall 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+@media (max-width: 768px) {
+  .card-img-wrap {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+
+/* ========================================================
+   V3.2 小程序同款 Emoji 图标占比 + 自由沟通板复述夸奖弹窗样式
+   ======================================================== */
+.card-emoji-icon {
+  font-size: 46px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pecs-card.in-strip .card-emoji-icon {
+  font-size: 32px;
+}
+
+.train-emoji-icon {
+  font-size: 48px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.train-card-xl .train-emoji-icon { font-size: 68px; }
+.train-card-lg .train-emoji-icon { font-size: 54px; }
+.train-card-md .train-emoji-icon { font-size: 42px; }
+.train-card-sm .train-emoji-icon { font-size: 34px; }
+
+.held-emoji-icon {
+  font-size: 34px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+/* 自由沟通板跟读复述与夸奖弹窗 */
+.repeat-modal-card {
+  max-width: 480px;
+  border: 3px solid #38BDF8;
+  background: linear-gradient(180deg, #F0F9FF 0%, #FFFFFF 100%);
+  text-align: center;
+}
+
+.repeat-partner-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.repeat-partner-avatar {
+  width: 60px;
+  height: 60px;
+  flex-shrink: 0;
+}
+
+.repeat-speech-bubble {
+  background: #FFFFFF;
+  border: 2px solid #7DD3FC;
+  border-radius: 16px;
+  padding: 10px 14px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #0369A1;
+}
+
+.repeat-cards-preview {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.repeat-sentence-text {
+  font-size: 24px;
+  font-weight: 900;
+  color: #0F172A;
+  margin-bottom: 8px;
+}
+
+.repeat-mic-status {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0369A1;
+  margin-bottom: 14px;
+  min-height: 20px;
+}
+
+.repeat-voice-wave {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  margin: 6px auto 8px;
+}
+
+.repeat-voice-wave span {
+  width: 10px;
+  height: 12px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #38BDF8 0%, #10B981 100%);
+  transition: height 0.08s ease;
+  box-shadow: 0 2px 6px rgba(14, 165, 233, 0.25);
+}
+
+.repeat-actions-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-repeat-praise {
+  background: linear-gradient(135deg, #22C55E, #16A34A);
+  color: #FFFFFF;
+  border: none;
+  border-radius: 18px;
+  padding: 14px 20px;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-shadow: 0 6px 16px rgba(22, 163, 74, 0.28);
+  transition: transform 0.16s ease;
+}
+
+.btn-repeat-praise:active {
+  transform: scale(0.96);
+}
+
+.repeat-praise-box {
+  padding: 24px 12px;
+  animation: cardPopIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.praise-stars-big {
+  font-size: 48px;
+  margin-bottom: 10px;
+}
+
+.praise-main-text {
+  font-size: 22px;
+  font-weight: 900;
+  color: #15803D;
+  margin-bottom: 6px;
+}
+
+.praise-sub-text {
+  font-size: 14px;
+  font-weight: 700;
+  color: #64748B;
+}
+
+@media (max-width: 768px) {
+  .card-emoji-icon { font-size: 38px; }
+}

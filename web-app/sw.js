@@ -1,9 +1,10 @@
-const CACHE_NAME = 'e-pecs-v3.0';
+const CACHE_NAME = 'e-pecs-v3.5';
 const ASSETS = [
   './',
   './index.html',
   './css/style.css',
   './js/cards-data.js',
+  './js/fx-engine.js',
   './js/pecs-training.js',
   './js/assessment.js',
   './js/app.js',

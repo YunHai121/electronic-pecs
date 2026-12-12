@@ -578,6 +578,14 @@
         <select id="settingVoice" class="form-control"></select>
       </div>
 
+      <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;background:#F0F9FF;padding:12px 14px;border-radius:14px;border:1.5px solid #BAE6FD;">
+        <div>
+          <label style="margin:0;color:#0369A1;">✨ 启用趣味卡通动画与轻柔音效</label>
+          <div style="font-size:12px;color:#64748B;">包含飞卡入槽、星星绽放、伙伴弹跳与柔和提示音</div>
+        </div>
+        <input type="checkbox" id="settingEnableFx" checked style="width:22px;height:22px;accent-color:#0284C7;cursor:pointer;">
+      </div>
+
       <div class="form-group" style="padding-top: 12px; border-top: 1px solid #E2E8F0;">
         <label>数据本地优先与离线卡包备份：</label>
         <div style="display: flex; gap: 10px; flex-wrap:wrap; margin-top:8px;">
@@ -649,6 +657,48 @@
   </div>
 
   <!-- ========================================================
+       弹窗：自由沟通板朗读后「请跟着我复述 + 夸奖」引导弹窗
+       ======================================================== -->
+  <div id="repeatFollowModal" class="modal-overlay">
+    <div class="modal-card repeat-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span class="recommend-tag" style="font-size:13px;">🗣️ 跟读小练习 · 请复述一遍</span>
+        <button type="button" class="btn-close-modal" id="btnSkipRepeatTop">✕</button>
+      </div>
+
+      <div id="repeatPromptArea">
+        <div class="repeat-partner-row">
+          <div class="repeat-partner-avatar" id="repeatPartnerAvatar">🌟</div>
+          <div class="repeat-speech-bubble" id="repeatPromptBubble">请跟着我说一遍刚才的话吧！</div>
+        </div>
+
+        <div id="repeatCardsPreview" class="repeat-cards-preview"></div>
+        <div id="repeatSentenceText" class="repeat-sentence-text">我想要 苹果</div>
+
+        <div id="repeatVoiceWave" class="repeat-voice-wave" style="display:none;">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div id="repeatMicStatus" class="repeat-mic-status">🔊 正在提示跟读，播报结束后将自动开始聆听...</div>
+
+        <div class="repeat-actions-col">
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" id="btnRepeatListenAgain" class="btn-action-ghost"><span>🔊</span> 再听一遍</button>
+            <button type="button" id="btnRepeatSpeechCheck" class="btn-action-ghost" style="background:#EFF6FF;border-color:#93C5FD;color:#1D4ED8;"><span>🎙️</span> 重新聆听</button>
+            <button type="button" id="btnRepeatDonePraise" class="btn-action-ghost" style="background:#DCFCE7;border-color:#86EFAC;color:#15803D;"><span>🌟</span> 手动确认夸奖</button>
+            <button type="button" id="btnSkipRepeat" class="btn-action-ghost" style="color:#64748B;">跳过</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="repeatPraiseBox" class="repeat-praise-box" style="display:none;">
+        <div class="praise-stars-big">🎉 🌟 👏</div>
+        <div id="repeatPraiseText" class="praise-main-text">你复述得真棒，说得太清楚啦！</div>
+        <div class="praise-sub-text">勇敢表达自己的想法，给你一颗小星星 ⭐</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================
        弹窗：递卡社交交换展示 (PECS Exchange Showcase)
        ======================================================== -->
   <div id="exchangeShowcaseModal" class="modal-overlay">
@@ -689,6 +739,7 @@
   </div>
 
   <script src="js/cards-data.js"></script>
+  <script src="js/fx-engine.js"></script>
   <script src="js/pecs-training.js"></script>
   <script src="js/assessment.js"></script>
   <script src="js/app.js"></script>

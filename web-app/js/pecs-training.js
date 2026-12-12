@@ -332,6 +332,9 @@ class PECSTrainingEngine {
 
     if (!stageBody) return;
     stageBody.innerHTML = '';
+    stageBody.classList.remove('stage-round-enter');
+    void stageBody.offsetWidth;
+    stageBody.classList.add('stage-round-enter');
 
     switch (st.phase) {
       case 1: this.renderPhase1(stageBody); break;
@@ -343,10 +346,18 @@ class PECSTrainingEngine {
     }
   }
 
+  renderCardVisualHTML(card, emojiClass = 'train-emoji-icon') {
+    if (card.customImg) {
+      return `<img src="${card.customImg}" alt="${card.text}" style="width:100%;height:100%;object-fit:cover;border-radius:12px;">`;
+    }
+    if (card.icon && String(card.icon).trim().startsWith('<svg')) {
+      return card.icon;
+    }
+    return `<span class="${emojiClass}">${card.icon || '🖼️'}</span>`;
+  }
+
   createCartoonCardHTML(card, sizeClass = 'train-card-lg') {
-    const imgHtml = card.customImg
-      ? `<img src="${card.customImg}" alt="${card.text}" style="width:100%;height:100%;object-fit:cover;border-radius:12px;">`
-      : (card.icon || '');
+    const imgHtml = this.renderCardVisualHTML(card, 'train-emoji-icon');
     return `
       <div class="train-card ${sizeClass}" data-card-id="${card.id}" style="background:${card.color || '#FFF7ED'};border-color:${card.borderColor || '#F97316'};">
         <div class="train-card-pinyin">${card.pinyin || ''}</div>
@@ -360,7 +371,7 @@ class PECSTrainingEngine {
     const partner = VIRTUAL_PARTNERS[this.partnerId] || VIRTUAL_PARTNERS.star;
     const itemHtml = itemCard
       ? `<div class="partner-held-item">
-          <div class="held-item-icon">${itemCard.customImg ? `<img src="${itemCard.customImg}" alt="${itemCard.text}">` : itemCard.icon}</div>
+          <div class="held-item-icon">${this.renderCardVisualHTML(itemCard, 'held-emoji-icon')}</div>
           <span>${itemCard.text}</span>
          </div>`
       : '';
@@ -432,7 +443,17 @@ class PECSTrainingEngine {
     const dropZone = document.getElementById('partnerDropZone');
 
     if (cardWrap) {
-      cardWrap.addEventListener('click', () => this.completeRound(true, st.reinforcer.text, [st.reinforcer.id]));
+      cardWrap.addEventListener('click', () => {
+        if (window.PECSFX) window.PECSFX.playTone('pop');
+        if (window.PECSFX && dropZone) {
+          dropZone.classList.add('fx-partner-jump');
+          window.PECSFX.flyCard(cardWrap, dropZone, () => {
+            this.completeRound(true, st.reinforcer.text, [st.reinforcer.id]);
+          });
+        } else {
+          this.completeRound(true, st.reinforcer.text, [st.reinforcer.id]);
+        }
+      });
       cardWrap.addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', 'p1_card'));
     }
     if (dropZone) {
@@ -536,16 +557,24 @@ class PECSTrainingEngine {
     const pickBtn = document.getElementById('btnP2PickCard');
     if (pickBtn) {
       pickBtn.addEventListener('click', () => {
+        if (window.PECSFX) {
+          window.PECSFX.playTone('snap');
+          window.PECSFX.spawnSparklesAtElement(pickBtn, 10);
+        }
         st.p2Picked = true;
-        this.renderActiveStage();
+        setTimeout(() => this.renderActiveStage(), 220);
       });
     }
     const attBtn = document.getElementById('btnP2Attention');
     if (attBtn) {
       attBtn.addEventListener('click', () => {
+        if (window.PECSFX) {
+          window.PECSFX.playTone('attention');
+          window.PECSFX.triggerRipple(attBtn);
+        }
         st.p2Attention = true;
         this.app.speakText('我看向你啦');
-        this.renderActiveStage();
+        setTimeout(() => this.renderActiveStage(), 240);
       });
     }
     const delBtn = document.getElementById('btnP2Deliver');
@@ -620,9 +649,14 @@ class PECSTrainingEngine {
         const cid = el.dataset.cid;
         const msgEl = document.getElementById('p3FeedbackMsg');
         if (cid === target.id) {
+          if (window.PECSFX) {
+            window.PECSFX.playTone('snap');
+            window.PECSFX.spawnSparklesAtElement(el, 12);
+          }
           this.app.speakText(target.text);
           this.completeRound(!st.roundHadError, target.text, [target.id]);
         } else {
+          if (window.PECSFX) window.PECSFX.playTone('gentle');
           st.roundHadError = true;
           st.wrongAttempts++;
           el.classList.add('gentle-shake');
@@ -723,8 +757,12 @@ class PECSTrainingEngine {
       </div>
     `;
 
-    document.getElementById('p4PickWant').addEventListener('click', () => {
+    document.getElementById('p4PickWant').addEventListener('click', (e) => {
       if (!hasWant) {
+        if (window.PECSFX) {
+          window.PECSFX.playTone('snap');
+          window.PECSFX.spawnSparklesAtElement(e.currentTarget, 8);
+        }
         st.stripCards = [wantCard];
         this.app.speakText('真棒，我想要');
         this.renderActiveStage();
@@ -734,11 +772,16 @@ class PECSTrainingEngine {
     container.querySelectorAll('.p4-item-pick').forEach(el => {
       el.addEventListener('click', () => {
         if (!hasWant) {
+          if (window.PECSFX) window.PECSFX.playTone('gentle');
           this.app.speakText('先拿我想要');
           return;
         }
         const found = pool.find(c => c.id === el.dataset.cid);
         if (found) {
+          if (window.PECSFX) {
+            window.PECSFX.playTone('snap');
+            window.PECSFX.spawnSparklesAtElement(el, 8);
+          }
           st.stripCards = [wantCard, found];
           this.app.speakText(found.text);
           this.renderActiveStage();
@@ -764,7 +807,10 @@ class PECSTrainingEngine {
   renderPhase5(container) {
     const st = this.sessionState;
     const wantCard = STARTER_CARDS.find(c => c.id === 'core_want');
-    const pool = this.getReinforcerPool().slice(0, 6);
+    let pool = this.getReinforcerPool().slice(0, 6);
+    if (!pool.some(c => c.id === st.reinforcer.id)) {
+      pool = [st.reinforcer, ...pool.slice(0, 5)];
+    }
 
     // 3 级自动褪除提示：1-2轮强提示，3轮弱提示，4轮及以后无提示
     const promptLevel = st.currentRound <= 2 ? 'strong' : (st.currentRound === 3 ? 'weak' : 'none');
@@ -808,12 +854,13 @@ class PECSTrainingEngine {
           </div>
         </div>
         <div class="board-col-items">
-          <div class="col-label">物品词库</div>
+          <div class="col-label">物品词库（请找出伙伴手中的【${st.reinforcer.text}】）</div>
           <div class="phase-items-mini-grid">
             ${pool.map(c => `<div class="p5-item-pick" data-cid="${c.id}" style="cursor:pointer;">${this.createCartoonCardHTML(c, 'train-card-sm')}</div>`).join('')}
           </div>
         </div>
       </div>
+      <div id="p5HintMsg" class="p3-feedback-msg"></div>
     `;
 
     if (!hasWant && !hasItem) {
@@ -821,8 +868,12 @@ class PECSTrainingEngine {
     }
 
     document.getElementById('btnP5AskAgain').addEventListener('click', () => this.app.speakText('你想要什么？'));
-    document.getElementById('p5PickWant').addEventListener('click', () => {
+    document.getElementById('p5PickWant').addEventListener('click', (e) => {
       if (!hasWant) {
+        if (window.PECSFX) {
+          window.PECSFX.playTone('snap');
+          window.PECSFX.spawnSparklesAtElement(e.currentTarget, 8);
+        }
         st.stripCards = [wantCard];
         this.app.speakText(wantCard.text);
         this.renderActiveStage();
@@ -830,17 +881,35 @@ class PECSTrainingEngine {
     });
     container.querySelectorAll('.p5-item-pick').forEach(el => {
       el.addEventListener('click', () => {
-        if (!hasWant) return;
-        const found = pool.find(c => c.id === el.dataset.cid);
-        if (found) {
-          st.stripCards = [wantCard, found];
-          this.app.speakText(found.text);
-          this.renderActiveStage();
+        const hintEl = document.getElementById('p5HintMsg');
+        if (!hasWant) {
+          if (window.PECSFX) window.PECSFX.playTone('gentle');
+          if (hintEl) hintEl.textContent = '💡 请先点击左边的【我想要】放到句带哦！';
+          this.app.speakText('先拿我想要');
+          return;
         }
+        const found = pool.find(c => c.id === el.dataset.cid);
+        if (!found) return;
+        if (found.id !== st.reinforcer.id) {
+          st.roundHadError = true;
+          el.classList.add('gentle-shake');
+          setTimeout(() => el.classList.remove('gentle-shake'), 500);
+          if (window.PECSFX) window.PECSFX.playTone('gentle');
+          if (hintEl) hintEl.textContent = `💡 看看伙伴手里拿着的是【${st.reinforcer.text}】哦，再找找【${st.reinforcer.text}】吧！`;
+          this.app.speakText(`再找找${st.reinforcer.text}`);
+          return;
+        }
+        if (window.PECSFX) {
+          window.PECSFX.playTone('snap');
+          window.PECSFX.spawnSparklesAtElement(el, 8);
+        }
+        st.stripCards = [wantCard, found];
+        this.app.speakText(found.text);
+        this.renderActiveStage();
       });
     });
     document.getElementById('btnP5Submit').addEventListener('click', () => {
-      if (hasWant && hasItem) {
+      if (hasWant && hasItem && st.stripCards[1].id === st.reinforcer.id) {
         const text = `${wantCard.text} ${st.stripCards[1].text}`;
         this.app.speakText(text);
         this.completeRound(promptLevel === 'none' || !st.roundHadError, text, [wantCard.id, st.stripCards[1].id]);
@@ -940,21 +1009,35 @@ class PECSTrainingEngine {
 
     container.querySelectorAll('.p6-item-pick').forEach(el => {
       el.addEventListener('click', () => {
+        const hintEl = document.getElementById('p6HintMsg');
         if (!pickedStarter) {
-          document.getElementById('p6HintMsg').textContent = '💡 请先选左边的句式起始卡哦！';
+          if (window.PECSFX) window.PECSFX.playTone('gentle');
+          if (hintEl) hintEl.textContent = '💡 请先选左边的句式起始卡哦！';
           return;
         }
         const found = itemPool.find(c => c.id === el.dataset.cid);
-        if (found) {
-          st.stripCards = [pickedStarter, found];
-          this.app.speakText(found.text);
-          this.renderActiveStage();
+        if (!found) return;
+        if (found.id !== displayObj.id) {
+          st.roundHadError = true;
+          el.classList.add('gentle-shake');
+          setTimeout(() => el.classList.remove('gentle-shake'), 500);
+          if (window.PECSFX) window.PECSFX.playTone('gentle');
+          if (hintEl) hintEl.textContent = `💡 看看伙伴展示的是【${displayObj.text}】哦，再找找【${displayObj.text}】吧！`;
+          this.app.speakText(`再找找${displayObj.text}`);
+          return;
         }
+        if (window.PECSFX) {
+          window.PECSFX.playTone('snap');
+          window.PECSFX.spawnSparklesAtElement(el, 8);
+        }
+        st.stripCards = [pickedStarter, found];
+        this.app.speakText(found.text);
+        this.renderActiveStage();
       });
     });
 
     document.getElementById('btnP6Submit').addEventListener('click', () => {
-      if (pickedStarter && pickedItem) {
+      if (pickedStarter && pickedItem && pickedItem.id === displayObj.id) {
         const text = `${pickedStarter.text} ${pickedItem.text}`;
         this.app.speakText(text);
         const socialOnly = pickedStarter.id !== 'core_want';
@@ -983,6 +1066,11 @@ class PECSTrainingEngine {
 
     // 同步记入学生沟通日志
     this.app.recordExternalCommunicationLog(sentenceText, cardIds, `Phase ${st.phase}`, isIndependent);
+
+    if (window.PECSFX) {
+      window.PECSFX.playTone('success');
+      window.PECSFX.launchConfetti(20);
+    }
 
     // 柔和激励反馈浮层
     const rewardOverlay = document.getElementById('roundRewardOverlay');
@@ -1070,6 +1158,10 @@ class PECSTrainingEngine {
       }
     }
     if (modal) modal.classList.add('active');
+    if (window.PECSFX) {
+      window.PECSFX.playTone('success');
+      window.PECSFX.launchConfetti(32);
+    }
     this.showSetupView();
   }
 }
